@@ -2184,7 +2184,7 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
   <div id="classroomWaitingButtons" class="hidden">
     <button class="secondary" onclick="classroomShowRanks()">🏆 查看目前排行榜</button>
   </div>
-  <p class="classroom-note">每人一台平板、同組 2～3 人同時闖關；組內共享位置與金幣；團隊按平均金幣排名。單機練習模式保持原樣。</p>
+  <p class="classroom-note">每人一台平板、同組 1～3 人同時闖關；團隊按平均金幣排名。單機練習模式保持原樣。</p>
   <div id="classroomGroups"></div>
   <button class="secondary" onclick="classroomBackHome()">返回首頁</button>
 </section>
@@ -5879,15 +5879,15 @@ async function classroomStartAll(){
   if(classroomRole!=='teacher'||!classroomRoom)return;
   if(!classroomGroups.length){classroomText('目前還沒有學生加入。');return;}
   const teamCounts=classroomTeamRows();
-  if(teamCounts.some(t=>t.members.length<2||t.members.length>3)){
-    classroomText('請確認每組都有 2～3 位學生再開始。');return;
+  if(teamCounts.some(t=>t.members.length<1||t.members.length>3)){
+    classroomText('請確認每組都有 1～3 位學生再開始。');return;
   }
   const btn=document.getElementById('classroomStartBtn');btn.disabled=true;classroomRenderTeacherTiers();
   try{
     const ref=classroomDb.collection('classrooms').doc(classroomRoom);
     const latest=await ref.collection('groups').get({source:'server'});
     classroomGroups=latest.docs.map(doc=>({id:doc.id,...doc.data()}));
-    if(!classroomGroups.length||classroomTeamRows().some(t=>t.members.length<2||t.members.length>3))throw Error('請確認每組都有 2～3 位學生再開始。');
+    if(!classroomGroups.length||classroomTeamRows().some(t=>t.members.length<1||t.members.length>3))throw Error('請確認每組都有 1～3 位學生再開始。');
     await classroomDb.runTransaction(async tx=>{
       const snap=await tx.get(ref);
       if(!snap.exists||snap.data().teacherUid!==classroomUid)throw Error('只有建立房間的老師可以開始。');
@@ -5950,7 +5950,7 @@ function classroomRenderRanks(){
   const teams=classroomTeamRows(),individuals=classroomPersonalRows();
   const render=(area,includePersonal)=>{
     area.replaceChildren();
-    const heading=document.createElement('h3');heading.textContent='🏆 小組排行榜（平均 Coins；2～3 人公平比較）';area.append(heading);
+    const heading=document.createElement('h3');heading.textContent='🏆 小組排行榜（平均 Coins；每組 1～3 人）';area.append(heading);
     if(!teams.length){area.append('目前還沒有學生加入。');return;}
     teams.forEach((g,i)=>{
       const line=document.createElement('div');line.className='classroom-rank';
