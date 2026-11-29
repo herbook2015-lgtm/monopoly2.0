@@ -2032,6 +2032,80 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
 #questionRetryFeedback.active{display:block;}
 @media(max-width:700px){#questionModal{padding:13px!important;border-width:5px!important;border-radius:25px!important}#questionModal #taskTitle{font-size:clamp(25px,7vw,38px)!important}#questionModal .question-text{padding:13px!important}}
 
+/* 小螢幕優先保留棋盤內容尺寸，以捲動取代擠壓與裁切。 */
+.board-scroll-hint { display: none; }
+@media (max-width: 699px), (orientation: landscape) and (max-height: 650px) {
+  #game .board-scroll-hint {
+    display: block;
+    margin: 4px 0;
+    color: #193456;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  #game {
+    height: auto;
+    overflow: visible;
+  }
+  #game .board-scroll {
+    display: block;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  #game .board {
+    width: 100%;
+    min-width: 900px;
+    max-height: none;
+    height: auto;
+    aspect-ratio: 11 / 6;
+  }
+  #game .tile {
+    gap: 1px;
+    padding: 3px 2px 4px;
+  }
+  #game .tile:has(.token) {
+    padding-bottom: 20px;
+  }
+  #game .tile .token {
+    width: 18px;
+    height: 18px;
+  }
+  #game .tile .tokens {
+    bottom: 1px;
+    min-height: 18px;
+  }
+  #game .tile .number {
+    font-size: 10px;
+  }
+  #game .tile .emoji {
+    font-size: 20px;
+  }
+  #game .tile > div:nth-child(3) {
+    font-size: 10px;
+  }
+}
+@media (max-width: 699px) {
+  #game .score-card {
+    padding: 8px;
+    border-radius: 15px;
+  }
+  #game .score-card strong {
+    gap: 6px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  #game .score-card strong svg {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  #game .score-card > div,
+  #game .score-card small {
+    margin-left: 0;
+  }
+  #game .score-card > div {
+    font-size: 16px;
+  }
+}
 </style>
 </head>
 <body>
@@ -2146,6 +2220,7 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
  <div id="classroomRaceNotice" class="hidden" role="status" aria-live="polite"></div>
  <div id="classroomRaceStats" class="hidden"><span id="classroomRaceStatsText"></span><span id="classroomLiveTop3" class="hidden" aria-label="即時個人前三名"></span></div>
  <div id="scoreboard" class="scoreboard"></div>
+ <p class="board-scroll-hint">↔ 左右滑動查看完整棋盤</p>
  <div class="board-scroll">
   <div id="board" class="board">
   
