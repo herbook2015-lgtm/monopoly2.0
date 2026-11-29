@@ -5717,6 +5717,13 @@ function classroomRenderCommittedResult(){
  }
 }
 function classroomApplyFinished(){
+ const approvedOverlay=document.getElementById('edaApprovedOverlay');
+ if(approvedOverlay){
+  approvedOverlay.classList.remove('active');
+  approvedOverlay.style.display='none';
+  document.body.classList.remove('modal-open');
+  edaActiveId=null;
+ }
  document.getElementById('classroomRaceNotice').classList.add('hidden');
  document.getElementById('classroomLiveTop3').classList.add('hidden');
  classroomPendingRaceMessage='';
@@ -8632,7 +8639,10 @@ showTask=function(position){
 const EDA_LEGACY_OPEN_FOR_SPECIALS = showTask;
 const EDA_FINAL_ROUTER_LEVELS = {easy:'E',medium:'M',hard:'H'};
 function edaOpenFinalQuestionForTile(position) {
-  const tier = EDA_FINAL_ROUTER_LEVELS[readChosenTier()] || 'H';
+  const level = classroomRole === 'student' && classroomActuallyPlaying
+    ? classroomRoomData?.studentTiers?.[classroomGroupId]
+    : readChosenTier();
+  const tier = EDA_FINAL_ROUTER_LEVELS[level] || 'H';
   const id = edaPick(tier);
   if (!id || !EDA_VALID.includes(id) || typeof window.EDA_TYPE_LOOKUP[id] !== 'string') {
     throw new Error('找不到此難度的定案題目：' + tier);
