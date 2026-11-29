@@ -5548,16 +5548,16 @@ function classroomFailure(err){
   classroomText('⚠️ '+(map[err.code]||err.message||'連線發生問題'));
 }
 async function classroomInit(){
-  if(classroomDb)return;
+  if(classroomDb && classroomUid && classroomAuth?.currentUser)return;
   if(!window.firebase || !firebase.firestore || !firebase.auth)throw Error('Firebase 程式尚未載入，請檢查網路連線。');
   if(CLASSROOM_FIREBASE_CONFIG.apiKey.startsWith('請填入') || CLASSROOM_FIREBASE_CONFIG.appId.startsWith('請填入')){
     throw Error('請先在 index.html 填入 CLASSROOM_FIREBASE_CONFIG 的 apiKey 與 appId。');
   }
   if(!firebase.apps.length)firebase.initializeApp(CLASSROOM_FIREBASE_CONFIG);
   classroomAuth=firebase.auth();
+  const credential=await classroomAuth.signInAnonymously();
+  classroomUid=credential.user.uid;
   classroomDb=firebase.firestore();
-  await classroomAuth.signInAnonymously();
-  classroomUid=classroomAuth.currentUser.uid;
 }
 function classroomCleanSubscription(){
   if(classroomUnsubscribeRoom){classroomUnsubscribeRoom();classroomUnsubscribeRoom=null;}
