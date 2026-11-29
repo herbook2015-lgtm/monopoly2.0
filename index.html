@@ -702,7 +702,7 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
 
 
 /* 一人一台模式：保留原本小組棋盤，增加簡短競賽資訊 */
-.classroom-solo-setup #two,.classroom-solo-setup #three,.classroom-solo-setup #playerCountInstruction,.classroom-solo-setup #tierSelector{display:none!important}
+.classroom-solo-setup #two,.classroom-solo-setup #three,.classroom-solo-setup #playerCountInstruction{display:none!important}
 .classroom-solo-playing #game .topbar button[onclick="endGameConfirm()"]{display:none!important}
 #classroomRaceStats{background:#fff6dc;border:2px solid #f0c369;border-radius:12px;padding:9px;margin:5px 0 8px;font-weight:800;color:#244d7c;text-align:center;line-height:1.5}
 #classroomRaceNotice{background:#e1f3ff;border:2px solid #3b96df;border-radius:12px;padding:10px;margin:5px 0 8px;font-size:17px;font-weight:900;color:#1f578f;text-align:center}
@@ -2008,7 +2008,7 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
 .completed-lap-card h2{font-size:clamp(30px,5vw,47px);color:#7545c6;margin:10px 0}
 .completed-lap-card p{font-size:clamp(17px,2.5vw,22px);font-weight:800;line-height:1.5}
 
-.teacher-tier-panel{margin:16px 0;padding:16px;border:2px solid #b7d5ea;border-radius:16px;background:#f1f8ff;text-align:left}.teacher-tier-panel h3{margin:0 0 8px;color:#285e91}.teacher-tier-panel p{font-size:14px;line-height:1.5}.teacher-tier-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,210px);align-items:center;gap:10px;border-top:1px solid #cedded;padding:5px 0}.teacher-tier-row select{margin:3px 0}.teacher-tier-row label{overflow-wrap:anywhere}.classroom-solo-setup #tierSelector,.classroom-solo-playing #difficulty{display:none!important}
+.teacher-tier-panel{margin:16px 0;padding:16px;border:2px solid #b7d5ea;border-radius:16px;background:#f1f8ff;text-align:left}.teacher-tier-panel h3{margin:0 0 8px;color:#285e91}.teacher-tier-panel p{font-size:14px;line-height:1.5}.teacher-tier-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,210px);align-items:center;gap:10px;border-top:1px solid #cedded;padding:5px 0}.teacher-tier-row select{margin:3px 0}.teacher-tier-row label{overflow-wrap:anywhere}.classroom-solo-playing #difficulty{display:none!important}
 
 #classroomRaceNotice{position:fixed;z-index:1100;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:56vw;margin:0;padding:4px 9px;font-size:12px;line-height:1.3;pointer-events:none;box-shadow:0 2px 6px #1233;border-radius:8px;background:#e1f8e7;border:1px solid #39a66b;color:#176331}
 #classroomRaceNotice.race-warning{background:#fff0da;border-color:#ed9940;color:#9c4b16}
@@ -2173,7 +2173,7 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
   </div>
   <div id="classroomTeacherButtons" class="hidden">
    <section id="teacherTierPanel" class="teacher-tier-panel">
-    <h3>學生個別難度設定</h3><p>每位學生可獨立設定，沒有難度人數配額。未調整者預設 Medium；按 START 後鎖定。</p>
+    <h3>學生個別難度設定</h3><p>學生先選難度，老師可在開始前調整；按 START 後鎖定。</p>
     <div id="teacherTierRows"></div><p id="teacherTierCounts" aria-live="polite"></p>
    </section>
    <button id="classroomStartBtn" onclick="classroomStartAll()">▶ 全班同步開始（10 分鐘）</button>
@@ -2195,13 +2195,13 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
  <button id="three" onclick="chooseCount(3)">3 Players</button>
  <div id="playerFields"></div>
  <div id="tierSelector" class="tier-selector">
-  <strong>📚 Choose Your Challenge Level｜請選擇小組難度</strong>
+  <strong id="tierSelectorHeading">📚 Choose Your Challenge Level｜請選擇小組難度</strong>
   <div class="tier-options" role="radiogroup" aria-label="題目難度">
    <label class="tier-choice"><input type="radio" name="tier" value="easy">🌱 Easy 基礎</label>
    <label class="tier-choice"><input type="radio" name="tier" value="medium">⭐ Medium 中級</label>
    <label class="tier-choice"><input type="radio" name="tier" value="hard" checked>🔥 Hard 高級</label>
   </div>
-  <small>同一個班級房間、同一張棋盤、相同金幣規則與全班排行榜。每組選一個程度。</small>
+  <small id="tierSelectorNote">單機模式的玩家共用這次選擇的難度。</small>
  </div>
  <p id="error" role="alert"></p>
  <button id="setupStartBtn" onclick="startGame()">Let's Play!</button>
@@ -3350,7 +3350,11 @@ if (matched === 4) {
 
 /* 玩家設定 */
 function showHome(){document.body.classList.remove('classroom-solo-setup','classroom-solo-playing');showPage("home")}
-function showSetup(){chooseCount(playerCount);showPage("setup")}
+function showSetup(){
+ document.getElementById('tierSelectorHeading').textContent='📚 Choose Your Challenge Level｜請選擇小組難度';
+ document.getElementById('tierSelectorNote').textContent='單機模式的玩家共用這次選擇的難度。';
+ chooseCount(playerCount);showPage("setup")
+}
 
 /* ===== Mario Party 六位角色資料 ===== */
 const PARTY_CHARACTERS = [
@@ -5536,7 +5540,8 @@ function classroomRenderTeacherTiers(){
  const groups=[...classroomGroups].sort((a,b)=>Number(a.teamId?.slice(1)||0)-Number(b.teamId?.slice(1)||0)||String(a.players?.[0]?.name||a.name).localeCompare(String(b.players?.[0]?.name||b.name),'zh-Hant'));
  const counts={easy:0,medium:0,hard:0};host.replaceChildren();
  for(const g of groups){
-  const value=locked?(classroomRoomData?.studentTiers?.[g.id]||'medium'):(teacherTierDraft.get(g.id)||'medium');counts[value]++;
+  const selectedTier=validClassroomTier(g.difficulty)?g.difficulty:'medium';
+  const value=locked?(classroomRoomData?.studentTiers?.[g.id]||selectedTier):(teacherTierDraft.get(g.id)||selectedTier);counts[value]++;
   const row=document.createElement('div');row.className='teacher-tier-row';
   const label=document.createElement('label');label.textContent=(g.teamId?'第'+Number(g.teamId.slice(1))+'組 ｜ ':'')+(g.players?.[0]?.name||g.name);label.htmlFor='tier-'+g.id;
   const select=document.createElement('select');select.id=label.htmlFor;select.disabled=locked||document.getElementById('classroomStartBtn').disabled;
@@ -5703,6 +5708,9 @@ async function classroomJoinRoom(){
     // 先填玩家資料，再建立這一組
     classroomText('已找到房間 '+code+'。請設定你自己的角色和暱稱。');
     chooseCount(1);showPage('setup');
+    document.querySelector('input[name="tier"][value="medium"]').checked=true;
+    document.getElementById('tierSelectorHeading').textContent='📚 Choose Your Challenge Level｜選擇你的遊戲難度';
+    document.getElementById('tierSelectorNote').textContent='老師可在遊戲開始前調整你的難度。';
     document.body.classList.add('classroom-solo-setup');
     document.getElementById('setupStartBtn').textContent='✅ 確認我的角色並等待老師開始';
   }catch(err){classroomFailure(err);}
@@ -5735,7 +5743,7 @@ async function classroomRegisterGroup(){
     await classroomDb.runTransaction(async tx=>{
       const room=await tx.get(ref);
       if(!room.exists||room.data().status!=='waiting')throw Error('老師已經開始遊戲，無法加入。');
-      tx.set(groupRef,{ownerUid:classroomUid,name:classroomGroupName+' · '+ps[0].name,teamId:classroomTeamId,difficulty:'medium',players:[{...ps[0],position:0}],totalCoins:100,correct:0,attempted:0,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      tx.set(groupRef,{ownerUid:classroomUid,name:classroomGroupName+' · '+ps[0].name,teamId:classroomTeamId,difficulty:readChosenTier(),players:[{...ps[0],position:0}],totalCoins:100,correct:0,attempted:0,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
     });
     classroomSubscribe();
     classroomShowLobby();
@@ -5884,7 +5892,7 @@ async function classroomStartAll(){
       const snap=await tx.get(ref);
       if(!snap.exists||snap.data().teacherUid!==classroomUid)throw Error('只有建立房間的老師可以開始。');
       if(snap.data().status!=='waiting')throw Error('房間已開始。');
-      const studentTiers=Object.fromEntries(classroomGroups.map(g=>[g.id,teacherTierDraft.get(g.id)||'medium']));
+      const studentTiers=Object.fromEntries(classroomGroups.map(g=>[g.id,teacherTierDraft.get(g.id)||(validClassroomTier(g.difficulty)?g.difficulty:'medium')]));
       tx.update(ref,{status:'playing',studentTiers,startedAt:firebase.firestore.FieldValue.serverTimestamp()});
     });
   }catch(err){classroomFailure(err);btn.disabled=false;classroomRenderTeacherTiers();}
