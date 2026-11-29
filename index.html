@@ -2048,7 +2048,7 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
   🗺️ Interactive Direction Challenges<br>
   ⭐ Easy / Medium / Hard<br>
   ⏳ 90 Seconds per Question<br>
-  ⏳ 30-Minute Classroom Challenge<br>
+  ⏳ 10-Minute Classroom Challenge<br>
    🎵 原創背景音樂（可隨時關閉）
  </div>
  
@@ -2102,7 +2102,7 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
     <h3>學生個別難度設定</h3><p>每位學生可獨立設定，沒有難度人數配額。未調整者預設 Medium；按 START 後鎖定。</p>
     <div id="teacherTierRows"></div><p id="teacherTierCounts" aria-live="polite"></p>
    </section>
-   <button id="classroomStartBtn" onclick="classroomStartAll()">▶ 全班同步開始（15 分鐘）</button>
+   <button id="classroomStartBtn" onclick="classroomStartAll()">▶ 全班同步開始（10 分鐘）</button>
     <button id="classroomEndBtn" class="hidden" style="background:#b92e32;color:white;margin:8px" onclick="classroomAskEnd()">⏹ 提前結束全班遊戲／公布排名</button>
     <div id="classroomEndConfirm" class="hidden" style="padding:16px;background:#fff0e9;border:2px solid #c84e40;border-radius:14px;margin:12px 0"><strong>確定要結束全班競賽嗎？</strong><p>所有學生將停止答題，依資料庫已成功同步的金幣結算個人與小組排名。尚未完成或尚未同步的答題不計分。此操作無法復原。</p><button style="background:#b92e32;color:white" id="classroomConfirmEndBtn" onclick="classroomEndAll()">確定結束並公布排名</button> <button class="secondary" onclick="classroomCancelEnd()">取消，繼續遊戲</button></div>
     <button class="secondary" onclick="classroomShowRanks()">🏆 查看小組排行榜</button>
@@ -2141,7 +2141,7 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
   <button class="secondary" onclick="endGameConfirm()">🏆 結束遊戲／查看排名</button>
  </div>
 <div id="classroomInGameBar" style="display:none">
-  <span id="classroomTimer">⏳ 15:00</span>
+  <span id="classroomTimer">⏳ 10:00</span>
 </div>
  <div id="classroomRaceNotice" class="hidden" role="status" aria-live="polite"></div>
  <div id="classroomRaceStats" class="hidden"><span id="classroomRaceStatsText"></span><span id="classroomLiveTop3" class="hidden" aria-label="即時個人前三名"></span></div>
@@ -5588,7 +5588,7 @@ async function classroomOpenTeacher(){
         await classroomDb.runTransaction(async tx=>{
           const previous=await tx.get(ref);
           if(previous.exists)throw Error('房間代碼重複');
-          tx.set(ref,{teacherUid:classroomUid,status:'waiting',durationMinutes:15,difficulty:'hard',createdAt:firebase.firestore.FieldValue.serverTimestamp(),startedAt:null});
+          tx.set(ref,{teacherUid:classroomUid,status:'waiting',durationMinutes:10,difficulty:'hard',createdAt:firebase.firestore.FieldValue.serverTimestamp(),startedAt:null});
         });
         roomRef=ref;break;
       }catch(err){if(err.message!=='房間代碼重複')throw err;}
@@ -5832,7 +5832,7 @@ function classroomTick(){
   const start=data?.startedAt?.toMillis?.();
   if(!start)return;
   
-const durationMinutes = Number(data.durationMinutes) || 15;
+const durationMinutes = Number(data.durationMinutes) || 10;
 const seconds = Math.max(
   0,
   Math.ceil(
