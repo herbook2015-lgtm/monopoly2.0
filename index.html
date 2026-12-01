@@ -3686,7 +3686,7 @@ async function showCompletedLapMessage(player,session){
   document.body.append(layer);
   try{await sleep(1800);}finally{layer.remove();}
 }
-const GAME_DIE_ANGLES = {1:[0,0],2:[0,-90],3:[-90,0],4:[90,0]};
+const GAME_DIE_ANGLES = {1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
 let gameDieSpins = 0;
 function resetGameDie(){
  const die=document.getElementById('gameDie');
@@ -3700,9 +3700,8 @@ async function rollDice(){
  moving=true;
  const session=sessionId,player=players[currentPlayer];
  document.getElementById("rollBtn").disabled=true;
-// 1～4 點，不同點數有不同出現機率
-const dicePool = [1,1,1, 2,2,2, 3,3,3, 4];
-const dice = dicePool[Math.floor(Math.random() * dicePool.length)];
+// 1～6 點，每種點數出現機率相同（各 1/6）
+const dice = Math.floor(Math.random() * 6) + 1;
 
 const diceElement = document.getElementById("diceResult");
 
@@ -3726,7 +3725,7 @@ diceElement.setAttribute('aria-label','骰出 '+dice+' 點');
 
 document.getElementById("gameNotice").textContent =
   "🎲 " + player.name + " rolled " +
-  ["", "ONE", "TWO", "THREE", "FOUR"][dice] + " (" + dice + ")!";
+  ["", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX"][dice] + " (" + dice + ")!";
 
 /* 結果英文＋數字放大顯示約 1.8 秒，不更動旋轉動畫 */
 await sleep(1800);
@@ -8748,6 +8747,90 @@ EDA_CONTENT = EDA_CONTENT.replace(
   '>${esc(prompt)}</div>${edaIsTargetReorder(q)?',
   '>${/^H(?:56|57|58|59|60)$/.test(q.id) ? esc(prompt).replace(/\\[([^\\]]+)\\]/g, \'<span style="color:#1565c0;font-weight:bold;text-decoration:underline">$1</span>\') : esc(prompt)}</div>${edaIsTargetReorder(q)?'
 );
+
+/* 2026-12-01：口說題先說再輸入、E81–E90 聽題目、看圖拼字不顯示答案提示 */
+(function () {
+  function edaPatch(oldText, newText, label) {
+    if (!EDA_CONTENT.includes(oldText)) {
+      console.error('題目內容修改位置不符：' + label);
+      return;
+    }
+    EDA_CONTENT = EDA_CONTENT.replace(oldText, newText);
+  }
+
+  // 口說題：記住是否已嘗試過語音辨識。
+  edaPatch(
+    "speechActive=false, history=new Set()",
+    "speechActive=false, edaSpeechUnlocked=false, history=new Set()",
+    '口說狀態'
+  );
+  edaPatch(
+    "selectedText='';speechResult='';tiles=[]",
+    "selectedText='';speechResult='';edaSpeechUnlocked=false;tiles=[]",
+    '口說重設'
+  );
+
+  // 口說題按鈕與說明；E81～E90 加上「聽題目怎麼念」。
+  edaPatch(
+    'function renderSpeech(q){return `<div class="record"><p>🎙️ 請按下麥克風，以英文完整回答。瀏覽器語音辨識成功後再提交判分。</p><button id="recordButton" type="button" class="primary" onclick="speechToggle()">🎤 開始辨識</button><p id="speechInfo" class="help">需要瀏覽器支援語音辨識及麥克風授權。若無法辨識，請檢查 Chrome 麥克風權限；下方文字輸入僅供測試（非錄音）。</p></div>`}',
+    'function renderSpeech(q){const listen=/^E(8[1-9]|90)$/.test(q.id)?\'<button type="button" class="primary" style="margin:0 0 10px" onclick="edaSpeakQuestion()">🔊 聽題目怎麼念</button>\':\'\';return `<div class="record">${listen}<p>🎙️ 請按下麥克風，先完整說一次。成功或失敗後，下方才會出現可手動修改的文字框。</p><button id="recordButton" type="button" class="primary" onclick="speechToggle()">🎤 開始辨識</button><p id="speechInfo" class="help">需要瀏覽器支援語音辨識及麥克風授權。若按了「封鎖」，瀏覽器不會再自動跳出同意視窗；請點網址列左側的鎖頭／網站資訊，把「麥克風」改成允許後重新載入。</p></div>`}',
+    '口說畫面'
+  );
+
+  // 口說題第一次顯示時先隱藏手動輸入框。
+  edaPatch(
+    "$('area').innerHTML=html; if(edaMIs(q))document.querySelectorAll('.edaMAnswer').forEach(edaMUpdate); if(!hasFinal(q))$('submit').disabled=true;",
+    "$('area').innerHTML=html; if(edaMIs(q))document.querySelectorAll('.edaMAnswer').forEach(edaMUpdate); if(!hasFinal(q))$('submit').disabled=true;\n if(isOral&&!edaSpeechUnlocked){const __t=$('typing');if(__t){__t.style.display='none';if(!$('typingLock')){const __l=document.createElement('div');__l.id='typingLock';__l.className='help';__l.textContent='🔒 請先按「開始辨識」至少說一次；成功或失敗後才會開放手動輸入。';__t.before(__l);}}}",
+    '口說輸入框'
+  );
+
+  // 成功、失敗都解鎖手動輸入；失敗時提示如何重開麥克風。
+  edaPatch(
+    "function edaVoiceFinish(){speechActive=false;let b=$('recordButton');if(b)b.textContent='🎤 重新辨識';}\nfunction edaVoiceResult(spoken){speechResult=spoken;let t=$('typing');if(t)t.value=spoken;$('speechInfo').textContent='辨識結果：'+spoken+'。確認後按 Submit 提交。';}",
+    "function edaUnlockTyping(message){edaSpeechUnlocked=true;const t=$('typing');if(t)t.style.display='';const l=$('typingLock');if(l)l.remove();if(message){const s=$('speechInfo');if(s)s.textContent=message;}}\nfunction edaVoiceFailNotice(code){edaUnlockTyping(edaVoiceNotice(code)+'\\n已開放手動輸入，可以先輸入答案再按 Submit。');}\nfunction edaSpeakQuestion(){try{if(!window.speechSynthesis){alert('此瀏覽器不支援語音播放。');return}window.speechSynthesis.cancel();const text=String((current&&current.prompt)||(current&&current.student_preview_data&&current.student_preview_data.sentence)||'').trim();if(!text)return;const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=0.9;const vs=window.speechSynthesis.getVoices()||[];const v=vs.find(function(x){return x.lang&&x.lang.toLowerCase().indexOf('en')===0});if(v)u.voice=v;window.speechSynthesis.speak(u);}catch(e){}}\nfunction edaVoiceFinish(){speechActive=false;let b=$('recordButton');if(b)b.textContent='🎤 重新辨識';}\nfunction edaVoiceResult(spoken){speechResult=spoken;edaUnlockTyping();let t=$('typing');if(t)t.value=spoken;$('speechInfo').textContent='辨識結果：'+spoken+'。你可以手動修改，確認後按 Submit 提交。';}",
+    '口說解鎖'
+  );
+
+  // 辨識失敗或瀏覽器不支援時，也開放手動輸入，避免學生卡住。
+  edaPatch(
+    "(msg,err)=>{status.textContent=err?edaVoiceNotice(err):msg},",
+    "(msg,err)=>{if(err)edaVoiceFailNotice(err);else status.textContent=msg},",
+    '口說錯誤回報'
+  );
+  edaPatch(
+    "if(!window.isSecureContext){status.textContent='目前開啟方式不允許安全錄音。請使用 HTTPS 或 localhost 網址開啟遊戲；直接雙擊 HTML 可能遭瀏覽器封鎖。';return}",
+    "if(!window.isSecureContext){status.textContent='目前開啟方式不允許安全錄音。請使用 HTTPS 或 localhost 網址開啟遊戲；直接雙擊 HTML 可能遭瀏覽器封鎖。';edaUnlockTyping();return}",
+    '非安全連線'
+  );
+  edaPatch(
+    "}catch(e){status.textContent=edaVoiceNotice(e.name||'permission-error');return}",
+    "}catch(e){edaVoiceFailNotice(e.name||'permission-error');return}",
+    '麥克風例外'
+  );
+  edaPatch(
+    "if(!SR){status.textContent='目前瀏覽器不支援語音辨識。請改用 Chrome 並允許麥克風。';return}",
+    "if(!SR){status.textContent='目前瀏覽器不支援語音辨識。請改用 Chrome 並允許麥克風。';edaUnlockTyping();return}",
+    '不支援辨識'
+  );
+  edaPatch(
+    "recognizer.onerror=e=>{status.textContent=edaVoiceNotice(e.error||'unknown')};",
+    "recognizer.onerror=e=>{edaVoiceFailNotice(e.error||'unknown')};",
+    '辨識錯誤'
+  );
+  edaPatch(
+    "try{recognizer.start();started();status.textContent='🎙️ 正在聆聽英文回答…'}catch(e){status.textContent=edaVoiceNotice(e.name||'start-error');edaVoiceFinish()}",
+    "try{recognizer.start();started();status.textContent='🎙️ 正在聆聽英文回答…'}catch(e){edaVoiceFailNotice(e.name||'start-error');edaVoiceFinish()}",
+    '開始辨識失敗'
+  );
+
+  // 看圖字母重組／看圖完整拼字：題目提示若含答案，改成一般作答說明。
+  edaPatch(
+    "if(edaIsTargetReorder(q))prompt=edaReorderChinese(q);",
+    "if(edaIsTargetReorder(q))prompt=edaReorderChinese(q);\n const __answerText=String(getAnswer(q)||'').trim();\n if((String(q.type).includes('字母重組')||String(q.type).includes('完整拼字'))&&__answerText&&String(prompt).toLowerCase().includes(__answerText.toLowerCase()))prompt=String(q.type).includes('完整拼字')?'請看圖片，輸入完整的英文單字。':'請看圖片，將字母排列成正確的英文單字。';",
+    '看圖題答案提示'
+  );
+})();
+
 function edaLaunch(id){
  edaActiveId=id;edaFrameLoaded=false;questionActive=true;
  clearInterval(questionTimer);
