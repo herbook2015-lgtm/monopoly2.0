@@ -708,18 +708,6 @@ body.classroom-guard{overscroll-behavior-y:contain}
 #classroomRaceStats{background:#fff6dc;border:2px solid #f0c369;border-radius:12px;padding:9px;margin:5px 0 8px;font-weight:800;color:#244d7c;text-align:center;line-height:1.5}
 #classroomRaceNotice{background:#e1f3ff;border:2px solid #3b96df;border-radius:12px;padding:10px;margin:5px 0 8px;font-size:17px;font-weight:900;color:#1f578f;text-align:center}
 #classroomRaceNotice.race-warning{background:#fff0da;border-color:#ed9940;color:#9c4b16}
-/* 原創城市冒險背景音樂：右上角一鍵靜音 */
-#musicToggle {
-  position:fixed; top:10px; right:10px; z-index:1200;
-  min-height:42px; min-width:104px; padding:8px 12px;
-  background:#ffffffed; color:#22577e; border:2px solid #9ac7e7;
-  border-radius:999px; font-size:14px;
-  box-shadow:0 3px 14px #284e7233;
-}
-#musicToggle:focus-visible {outline:3px solid #ef9829;outline-offset:2px}
-@media(max-width:600px) {
-  #musicToggle {top:auto;right:8px;bottom:8px;min-height:42px;min-width:88px;font-size:13px}
-}
 
 /* ========================================================
    平板橫向固定視窗：棋盤與導航在可視範圍內排版
@@ -883,7 +871,7 @@ body.classroom-guard{overscroll-behavior-y:contain}
 .finish-confirm-card p {line-height:1.6;}
 .finish-confirm-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;}
 .finish-confirm-actions button {min-width:0;white-space:normal;}
-/* 確保結束遊戲按鈕有明確可按範圍，且不被音樂開關遮住 */
+/* 確保結束遊戲按鈕有明確可按範圍 */
 #game .topbar button {position:relative;z-index:1;touch-action:manipulation;}
 @media (min-width:700px) and (orientation:landscape) {
  #game .topbar {justify-content:flex-start;}
@@ -2162,7 +2150,6 @@ body.classroom-guard{overscroll-behavior-y:contain}
 </style>
 </head>
 <body>
-<button id="musicToggle" type="button" onclick="toggleGameMusic()" aria-pressed="true" title="背景音樂開關">🔊 音樂開</button>
 
 <section id="home" class="screen panel">
  <div style="font-size:58px">🏙️ 🎲 🚌</div>
@@ -2176,7 +2163,6 @@ body.classroom-guard{overscroll-behavior-y:contain}
   ⭐ Easy / Medium / Hard<br>
   ⏳ 90 Seconds per Question<br>
   ⏳ 10-Minute Classroom Challenge<br>
-   🎵 原創背景音樂（可隨時關閉）
  </div>
  
 <div class="classroom-entry">
@@ -4095,6 +4081,10 @@ function finishQuestion(correct,timeout=false){
  updateScoreboard();
  showResult(correct,timeout,false);
 }
+/* 課堂模式：一位學生一個房間，用語不再出現「下一位玩家」 */
+function inClassroomPlay(){
+ return typeof classroomRole!=='undefined' && classroomRole==='student' && !!classroomRoom;
+}
 function showResult(correct,timeout=false,comingSoon=false){
 
  const icon=document.getElementById("resultIcon");
@@ -4106,7 +4096,7 @@ function showResult(correct,timeout=false,comingSoon=false){
  resultScreen.classList.remove("chance-mode");
  icon.style.display="";
  title.style.display="";
- nextButton.textContent=(classroomRole==='student'&&classroomActuallyPlaying)?"➡️ 繼續我的回合":"➡️ 交給下一位玩家";
+ nextButton.textContent=inClassroomPlay()?"➡️ Next":"➡️ 交給下一位玩家";
 
  feedback.style.background="";
  feedback.style.color="";
@@ -4120,7 +4110,7 @@ function showResult(correct,timeout=false,comingSoon=false){
   feedback.style.background="#eaf4ff";
   feedback.style.color="#28537b";
   feedback.textContent=
-   "這個關卡尚未加入。\n本回合不加分。\n\n請交給下一位玩家。";
+   "這個關卡尚未加入。\n本回合不加分。\n\n"+(inClassroomPlay()?"按 Next 繼續。":"請交給下一位玩家。");
  }else if(correct){
   icon.textContent="🎉";
   title.textContent="CORRECT!";
@@ -4156,7 +4146,7 @@ function nextTurn(){
  updateBoard();updateScoreboard();updateTurn();
   resetGameDie();
  document.getElementById("rollBtn").disabled=false;
- document.getElementById("gameNotice").textContent=(classroomRole==='student'&&classroomActuallyPlaying)?"繼續挑戰！請擲骰子！":"下一位玩家請擲骰子！";
+ document.getElementById("gameNotice").textContent=inClassroomPlay()?"繼續挑戰！請擲骰子！":"下一位玩家請擲骰子！";
  classroomShowPendingRace();
 }
 
@@ -5096,7 +5086,7 @@ requestAnimationFrame(drawSpeakingRoute);
     feedback.className = "feedback";
     feedback.textContent =
       "無法使用語音辨識，本回合不計分。" +
-      "\n請交給下一位玩家。";
+      (inClassroomPlay()?"\n按 Next 繼續。":"\n請交給下一位玩家。");
 
     document.getElementById("questionScreen")
       .classList.add("hidden");
@@ -5163,7 +5153,7 @@ requestAnimationFrame(drawSpeakingRoute);
       if (attemptId !== speakingAttemptId ||
           speakingRecognition !== recognition || !questionActive) return;
       speakingRecording = false;
-      speakingMicActive = false; // 偵測完成，背景音樂恢復
+      speakingMicActive = false; // 偵測完成
       recordButton.disabled = false;
       recordButton.textContent = "🎤 Record Again";
     };
@@ -5174,7 +5164,7 @@ requestAnimationFrame(drawSpeakingRoute);
       status.textContent = "正在聆聽英文...";
 
       speakingRecording = true;
-      speakingMicActive = true; // 錄音前先靜音背景音樂
+      speakingMicActive = true; // 錄音開始
       recognition.start();
     } catch (error) {
       speakingRecording = false;
@@ -5386,7 +5376,7 @@ function showSpecialCard(type) {
   `;
 
   nextButton.disabled = false;
-  nextButton.textContent = "Next Player →";
+  nextButton.textContent = inClassroomPlay() ? "➡️ Next" : "Next Player →";
 
   showOverlay();
   document.getElementById("questionModal").scrollTop = 0;
@@ -5424,130 +5414,10 @@ startGame = function() {
 
 
 
-/* =============================================
-   原創背景音樂：城市冒險風、無外部音訊檔
-   Web Audio 由玩家點 START GAME 後啟動；平板可用
-============================================= */
-let gameAudioContext = null;
-let musicEnabled = true;
 let speakingMicActive = false;
-let musicTickTimer = null;
-let nextMusicBeatTime = 0;
-let musicBeatNumber = 0;
-
-// 自創旋律（MIDI 音高；-1 表示休止），無需載入任何有版權的音樂。
-const CITY_MELODY = [
-  72,76,79,76,74,77,81,-1,
-  79,76,74,72,74,76,72,-1,
-  74,77,81,77,76,79,83,-1,
-  81,79,76,74,72,76,72,-1
-];
-const CITY_BASS = [48,48,53,53,45,45,55,55];
-const MUSIC_BEAT_SECONDS = 60 / 122;
-
-function getGameAudio() {
-  if (gameAudioContext) return gameAudioContext;
-  const AudioClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioClass) return null;
-  try {gameAudioContext = new AudioClass();} catch (e) {return null;}
-  return gameAudioContext;
-}
-function midiHz(note) {return 440 * Math.pow(2,(note-69)/12);}
-function gameTone(midi, when, duration, level, type='triangle') {
-  const ctx=getGameAudio();
-  if (!ctx || ctx.state !== 'running') return;
-  const osc=ctx.createOscillator(), env=ctx.createGain();
-  osc.type=type;
-  osc.frequency.setValueAtTime(midiHz(midi),when);
-  env.gain.setValueAtTime(0.0001,when);
-  env.gain.linearRampToValueAtTime(Math.max(0.0002,level),when+0.016);
-  env.gain.exponentialRampToValueAtTime(0.0001,when+duration);
-  osc.connect(env);env.connect(ctx.destination);
-  osc.start(when);osc.stop(when+duration+0.025);
-}
-function canPlayGameMusic() {
-  return musicEnabled && !speakingMicActive && !gameEnded &&
-    !document.getElementById('game').classList.contains('hidden') &&
-    !document.hidden;
-}
-function scheduleMusicLoop() {
-  const ctx=gameAudioContext;
-  if (!ctx || ctx.state !== 'running') return;
-  if (!canPlayGameMusic()) {
-    nextMusicBeatTime=ctx.currentTime+0.11;
-    return;
-  }
-  const modalOpen=!document.getElementById('overlay').classList.contains('hidden');
-  const volume=modalOpen ? 0.025 : 0.065;
-  nextMusicBeatTime=Math.max(nextMusicBeatTime,ctx.currentTime+0.04);
-  let scheduled=0;
-  while(nextMusicBeatTime < ctx.currentTime+0.18 && scheduled<3) {
-    const beat=musicBeatNumber%CITY_MELODY.length;
-    const n=CITY_MELODY[beat];
-    if(n>=0) gameTone(n,nextMusicBeatTime,MUSIC_BEAT_SECONDS*0.71,volume,'triangle');
-    if(beat%4===0) {
-      const chord=CITY_BASS[Math.floor(beat/4)%CITY_BASS.length];
-      gameTone(chord,nextMusicBeatTime,MUSIC_BEAT_SECONDS*1.8,volume*0.33,'sine');
-    }
-    nextMusicBeatTime+=MUSIC_BEAT_SECONDS;
-    musicBeatNumber++;scheduled++;
-  }
-}
-function refreshMusicButton() {
-  const btn=document.getElementById('musicToggle');
-  if (!btn) return;
-  btn.textContent=musicEnabled?'🔊 音樂開':'🔇 音樂關';
-  btn.setAttribute('aria-pressed',String(musicEnabled));
-}
-function startCityMusic() {
-  const ctx=getGameAudio();
-  if (!ctx || !musicEnabled) return;
-  const resume=ctx.resume();
-  if (resume && typeof resume.catch==='function') resume.catch(()=>{});
-  if (!musicTickTimer) musicTickTimer=setInterval(scheduleMusicLoop,110);
-  nextMusicBeatTime=ctx.currentTime+0.08;
-}
-function toggleGameMusic() {
-  musicEnabled=!musicEnabled;
-  refreshMusicButton();
-  if (musicEnabled) startCityMusic();
-}
-function citySoundEffect(success) {
-  if (!musicEnabled || speakingMicActive) return;
-  const ctx=getGameAudio();
-  if (!ctx || ctx.state!=='running') return;
-  const notes=success?[76,79,84]:[72,69,65];
-  notes.forEach((n,i)=>gameTone(n,ctx.currentTime+0.08+i*0.13,0.19,0.11,'sine'));
-}
-// 保留既有遊戲流程，只在明確的 START GAME 點擊後開啟音樂。
-const startGameBeforeMusic=startGame;
-startGame=function() {
-  startGameBeforeMusic();
-  if (!document.getElementById('game').classList.contains('hidden')) {
-    speakingMicActive=false;
-    startCityMusic();
-  }
-};
-const showResultBeforeMusic=showResult;
-showResult=function(correct,timeout=false,comingSoon=false) {
-  showResultBeforeMusic(correct,timeout,comingSoon);
-  if (!comingSoon) citySoundEffect(correct);
-};
-const endGameBeforeMusic=endGame;
-endGame=function() {endGameBeforeMusic();speakingMicActive=false;};
-const resetGameBeforeMusic=resetGame;
-resetGame=function() {resetGameBeforeMusic();speakingMicActive=false;};
-document.addEventListener('visibilitychange',()=>{
-  if (document.hidden && gameAudioContext && gameAudioContext.state==='running') {
-    gameAudioContext.suspend().catch(()=>{});
-  }
-});
-refreshMusicButton();
-
 
 /* =========================================================
-   課堂連線模式：只新增房間與全班組別排行榜
-   不更動原版30格棋盤、問題、動物、音樂、個人排名
+   課堂連線模式：只新增房間與全班個人排行榜
    設定教學：Firebase Console -> Project settings -> Web app
    ========================================================= */
 
@@ -5976,7 +5846,7 @@ function classroomLaunchLocalGame(){
  classroomPreviousTeamRows=null;classroomPreviousTeamRank=null;classroomPendingRaceMessage='';
   document.body.classList.add('classroom-solo-playing');
   classroomLastBoardPosition=-1;
-  // startGame 有原版音樂與題庫初始化包裝，從這裡呼叫保留原版
+  // 從這裡呼叫原版 startGame，保留題庫初始化流程
   classroomStartGameOriginal();
   document.getElementById('classroomInGameBar').style.display='flex';
   classroomRenderRanks();
@@ -6829,7 +6699,7 @@ showSpeakingChallenge = function() {
       document.getElementById("feedback")
         .textContent =
           "無法進行語音辨識，本題不計分。" +
-          "\n請交給下一位玩家。";
+          (inClassroomPlay()?"\n按 Next 繼續。":"\n請交給下一位玩家。");
     };
 
     panel.appendChild(skipButton);
@@ -7957,7 +7827,7 @@ function tierRenderQuestion(position){
  document.getElementById('questionScreen').classList.remove('hidden');
  document.getElementById('resultIcon').style.display='';
  document.getElementById('resultTitle').style.display='';
- document.getElementById('nextBtn').textContent='➡️ 交給下一位玩家';
+ document.getElementById('nextBtn').textContent=inClassroomPlay()?'➡️ Next':'➡️ 交給下一位玩家';
  const answerArea=document.getElementById('answerOptions');answerArea.replaceChildren();
  document.getElementById('difficulty').textContent='Question '+q.id+(classroomRole==='student'?'':' · '+LEVEL_NAMES[chosenTier]);
  document.getElementById('difficulty').className='level '+chosenTier;
