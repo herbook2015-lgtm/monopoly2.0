@@ -8773,22 +8773,29 @@ EDA_CONTENT = EDA_CONTENT.replace(
   // 口說題按鈕與說明；E81～E90 加上「聽題目怎麼念」。
   edaPatch(
     'function renderSpeech(q){return `<div class="record"><p>🎙️ 請按下麥克風，以英文完整回答。瀏覽器語音辨識成功後再提交判分。</p><button id="recordButton" type="button" class="primary" onclick="speechToggle()">🎤 開始辨識</button><p id="speechInfo" class="help">需要瀏覽器支援語音辨識及麥克風授權。若無法辨識，請檢查 Chrome 麥克風權限；下方文字輸入僅供測試（非錄音）。</p></div>`}',
-    'function renderSpeech(q){const listen=/^E(8[1-9]|90)$/.test(q.id)?\'<button type="button" class="primary" style="margin:0 0 10px" onclick="edaSpeakQuestion()">🔊 聽題目怎麼念</button>\':\'\';return `<div class="record">${listen}<p>🎙️ 請按下麥克風，先完整說一次。成功或失敗後，下方才會出現可手動修改的文字框。</p><button id="recordButton" type="button" class="primary" onclick="speechToggle()">🎤 開始辨識</button><p id="speechInfo" class="help">需要瀏覽器支援語音辨識及麥克風授權。若按了「封鎖」，瀏覽器不會再自動跳出同意視窗；請點網址列左側的鎖頭／網站資訊，把「麥克風」改成允許後重新載入。</p></div>`}',
+    'function renderSpeech(q){const listen=/^E(8[1-9]|90)$/.test(q.id)?\'<button type="button" class="primary" style="margin:0 0 10px" onclick="edaSpeakQuestion()">🔊 聽題目怎麼念</button>\':\'\';return `<div class="record">${listen}<button id="recordButton" type="button" class="primary" onclick="speechToggle()">🎤 開始辨識</button><p id="speechInfo" class="help" style="display:none"></p></div>`}',
     '口說畫面'
   );
 
   // 口說題第一次顯示時先隱藏手動輸入框。
   edaPatch(
     "$('area').innerHTML=html; if(edaMIs(q))document.querySelectorAll('.edaMAnswer').forEach(edaMUpdate); if(!hasFinal(q))$('submit').disabled=true;",
-    "$('area').innerHTML=html; if(edaMIs(q))document.querySelectorAll('.edaMAnswer').forEach(edaMUpdate); if(!hasFinal(q))$('submit').disabled=true;\n if(isOral&&!edaSpeechUnlocked){const __t=$('typing');if(__t){__t.style.display='none';if(!$('typingLock')){const __l=document.createElement('div');__l.id='typingLock';__l.className='help';__l.textContent='🔒 請先按「開始辨識」至少說一次；成功或失敗後才會開放手動輸入。';__t.before(__l);}}}",
+    "$('area').innerHTML=html; if(edaMIs(q))document.querySelectorAll('.edaMAnswer').forEach(edaMUpdate); if(!hasFinal(q))$('submit').disabled=true;\n if(isOral){const __t=$('typing');if(__t){__t.placeholder='';if(!edaSpeechUnlocked)__t.style.display='none';}}",
     '口說輸入框'
   );
 
   // 成功、失敗都解鎖手動輸入；失敗時提示如何重開麥克風。
   edaPatch(
     "function edaVoiceFinish(){speechActive=false;let b=$('recordButton');if(b)b.textContent='🎤 重新辨識';}\nfunction edaVoiceResult(spoken){speechResult=spoken;let t=$('typing');if(t)t.value=spoken;$('speechInfo').textContent='辨識結果：'+spoken+'。確認後按 Submit 提交。';}",
-    "function edaUnlockTyping(message){edaSpeechUnlocked=true;const t=$('typing');if(t)t.style.display='';const l=$('typingLock');if(l)l.remove();if(message){const s=$('speechInfo');if(s)s.textContent=message;}}\nfunction edaVoiceFailNotice(code){edaUnlockTyping(edaVoiceNotice(code)+'\\n已開放手動輸入，可以先輸入答案再按 Submit。');}\nfunction edaSpeakQuestion(){try{if(!window.speechSynthesis){alert('此瀏覽器不支援語音播放。');return}window.speechSynthesis.cancel();const text=String((current&&current.prompt)||(current&&current.student_preview_data&&current.student_preview_data.sentence)||'').trim();if(!text)return;const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=0.9;const vs=window.speechSynthesis.getVoices()||[];const v=vs.find(function(x){return x.lang&&x.lang.toLowerCase().indexOf('en')===0});if(v)u.voice=v;window.speechSynthesis.speak(u);}catch(e){}}\nfunction edaVoiceFinish(){speechActive=false;let b=$('recordButton');if(b)b.textContent='🎤 重新辨識';}\nfunction edaVoiceResult(spoken){speechResult=spoken;edaUnlockTyping();let t=$('typing');if(t)t.value=spoken;$('speechInfo').textContent='辨識結果：'+spoken+'。你可以手動修改，確認後按 Submit 提交。';}",
+    "function edaUnlockTyping(message){edaSpeechUnlocked=true;const t=$('typing');if(t)t.style.display='';if(message){const s=$('speechInfo');if(s){s.textContent=message;s.style.display='block';}}}\nfunction edaVoiceFailNotice(code){edaUnlockTyping(edaVoiceNotice(code));}\nfunction edaSpeakQuestion(){try{if(!window.speechSynthesis){alert('此瀏覽器不支援語音播放。');return}window.speechSynthesis.cancel();const text=String((current&&current.prompt)||(current&&current.student_preview_data&&current.student_preview_data.sentence)||'').trim();if(!text)return;const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=0.9;const vs=window.speechSynthesis.getVoices()||[];const v=vs.find(function(x){return x.lang&&x.lang.toLowerCase().indexOf('en')===0});if(v)u.voice=v;window.speechSynthesis.speak(u);}catch(e){}}\nfunction edaVoiceFinish(){speechActive=false;let b=$('recordButton');if(b)b.textContent='🎤 重新辨識';}\nfunction edaVoiceResult(spoken){speechResult=spoken;edaUnlockTyping();let t=$('typing');if(t)t.value=spoken;const s=$('speechInfo');if(s)s.style.display='none';}",
     '口說解鎖'
+  );
+
+  // 開始辨識時不再顯示狀態備註。
+  edaPatch(
+    "const started=()=>{speechActive=true;let b=$('recordButton');if(b)b.textContent='⏹️ 停止辨識';};",
+    "const started=()=>{speechActive=true;const s=$('speechInfo');if(s)s.style.display='none';let b=$('recordButton');if(b)b.textContent='⏹️ 停止辨識';};",
+    '開始辨識備註'
   );
 
   // 辨識失敗或瀏覽器不支援時，也開放手動輸入，避免學生卡住。
@@ -8799,7 +8806,7 @@ EDA_CONTENT = EDA_CONTENT.replace(
   );
   edaPatch(
     "if(!window.isSecureContext){status.textContent='目前開啟方式不允許安全錄音。請使用 HTTPS 或 localhost 網址開啟遊戲；直接雙擊 HTML 可能遭瀏覽器封鎖。';return}",
-    "if(!window.isSecureContext){status.textContent='目前開啟方式不允許安全錄音。請使用 HTTPS 或 localhost 網址開啟遊戲；直接雙擊 HTML 可能遭瀏覽器封鎖。';edaUnlockTyping();return}",
+    "if(!window.isSecureContext){status.textContent='目前開啟方式不允許安全錄音。請使用 HTTPS 或 localhost 網址開啟遊戲；直接雙擊 HTML 可能遭瀏覽器封鎖。';status.style.display='block';edaUnlockTyping();return}",
     '非安全連線'
   );
   edaPatch(
@@ -8809,7 +8816,7 @@ EDA_CONTENT = EDA_CONTENT.replace(
   );
   edaPatch(
     "if(!SR){status.textContent='目前瀏覽器不支援語音辨識。請改用 Chrome 並允許麥克風。';return}",
-    "if(!SR){status.textContent='目前瀏覽器不支援語音辨識。請改用 Chrome 並允許麥克風。';edaUnlockTyping();return}",
+    "if(!SR){status.textContent='目前瀏覽器不支援語音辨識。請改用 Chrome 並允許麥克風。';status.style.display='block';edaUnlockTyping();return}",
     '不支援辨識'
   );
   edaPatch(
