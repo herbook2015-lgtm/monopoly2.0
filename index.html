@@ -8220,12 +8220,19 @@ EDA_CONTENT = EDA_CONTENT.replace(
     ],
 
     M79: [
+      "Go straight along Park and then turn right at the bank.",
+      "Walk straight along Park and then turn right at the bank.",
+      "Go straight along Park, then make a right turn at the bank.",
+      "Go straight down Park and turn right at the bank.",
+      "Walk straight down Park and turn right at the bank.",
+      "Go straight along Park and turn right at the bank.",
       "Go straight on Park Road and then turn right at the bank.",
       "Walk straight along Park Road and then turn right at the bank.",
       "Go straight along Park Road, then make a right turn at the bank.",
       "Go straight down Park Road and turn right at the bank.",
       "Walk straight down Park Road and turn right at the bank.",
-      "Go straight along Park Road and turn right at the bank."
+      "Go straight along Park Road and turn right at the bank.",
+      "Go straight along Park Road and then turn right at the bank."
     ],
 
     M80: [
@@ -8865,6 +8872,132 @@ EDA_CONTENT = EDA_CONTENT.replace(
     "  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
     "  window.EDA_BROWSE_ANSWERS=function(ids){\n    return (ids||[]).map(function(id){\n      var q=MAP[id];if(!q)return {id:id,answer:''};\n      var opts=getOpts(q),a=getAnswer(q);\n      function fmt(v){if(v&&typeof v==='object')return JSON.stringify(v);var n=Number(v);if(opts.length&&String(v).trim()!==''&&Number.isInteger(n)&&opts[n]!=null)return String(opts[n]);return String(v==null?'':v)}\n      if(Array.isArray(a))a=a.map(fmt).join(' / ');else a=fmt(a);\n      return {id:id,answer:a};\n    });\n  };\n  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
     '題庫答案'
+  );
+})();
+
+/* ================================================================
+   2026-12-02：配對打亂、M76～M80 / H46～H50 階段式提示、
+   M79 題目與答案、H45 詞彙說明、H31～H40 答案斜線
+   ================================================================ */
+(function () {
+  function patch(oldText, newText, label) {
+    if (!EDA_CONTENT.includes(oldText)) {
+      console.error('題目內容修改位置不符：' + label);
+      return false;
+    }
+    EDA_CONTENT = EDA_CONTENT.replace(oldText, function () { return newText; });
+    return true;
+  }
+
+  // 1) E51～E60 英中互動配對：英文、中文兩欄各自打亂，避免左右同序。
+  patch(
+    'function renderPairs(q){',
+    'let edaPairOrderKey="",edaPairEnOrder=[],edaPairZhOrder=[];\n' +
+    'function edaPairOrders(q,pairs){let key=String(q.id)+"|"+pairs.length;' +
+    'if(edaPairOrderKey!==key||edaPairEnOrder.length!==pairs.length||edaPairZhOrder.length!==pairs.length){' +
+    'edaPairOrderKey=key;' +
+    'edaPairEnOrder=shuffle(Array.from({length:pairs.length},(_,i)=>i));' +
+    'edaPairZhOrder=shuffle(Array.from({length:pairs.length},(_,i)=>i));' +
+    'if(edaPairZhOrder.length>1&&edaPairZhOrder.every((v,i)=>v===edaPairEnOrder[i])){' +
+    'let t=edaPairZhOrder[0];edaPairZhOrder[0]=edaPairZhOrder[1];edaPairZhOrder[1]=t;}}' +
+    'return {en:edaPairEnOrder,zh:edaPairZhOrder};}\n' +
+    'function renderPairs(q){',
+    '配對狀態'
+  );
+  patch(
+    'let d=info(q),pairs=d.pairs||[];if(!pairs.length)return \'\';return',
+    'let d=info(q),pairs=d.pairs||[];if(!pairs.length)return \'\';let _o=edaPairOrders(q,pairs);return',
+    '配對取值'
+  );
+  patch(
+    '${pairs.map((p,i)=>`<button class="tile ${pairFirst===i',
+    '${_o.en.map(i=>`<button class="tile ${pairFirst===i',
+    '配對英文欄'
+  );
+  patch(
+    '${esc(p.en)}</button>',
+    '${esc(pairs[i].en)}</button>',
+    '配對英文內容'
+  );
+  patch(
+    '${pairs.map((p,i)=>`<button class="tile ${Object.values(pairSelections).includes(i)?',
+    '${_o.zh.map(i=>`<button class="tile ${Object.values(pairSelections).includes(i)?',
+    '配對中文欄'
+  );
+  patch(
+    '${esc(p.zh)}</button>',
+    '${esc(pairs[i].zh)}</button>',
+    '配對中文內容'
+  );
+
+  // 2) M79：題目拿掉「公園路」的「路」，答案同步改成 Park。
+  const m79m = EDA_CONTENT.match(/\{"id":"M79"[^{}]*\}/);
+  if (m79m) {
+    try {
+      const q79 = JSON.parse(m79m[0]);
+      q79.prompt = '沿著公園直走，然後在銀行右轉。';
+      q79.answer = 'Go straight along Park and then turn right at the bank.';
+      if (q79.explanation) q79.explanation = q79.answer;
+      EDA_CONTENT = EDA_CONTENT.replace(m79m[0], function () { return JSON.stringify(q79); });
+    } catch (e) { console.error('M79 修改失敗', e); }
+  } else { console.error('找不到 M79'); }
+
+  // 3) H31～H40：答案中的斜線改成空格，舊寫法保留為可接受答案。
+  for (let n = 31; n <= 40; n++) {
+    const id = 'H' + n;
+    const mm = EDA_CONTENT.match(new RegExp('\\{"id":"' + id + '"[^{}]*\\}'));
+    if (!mm) { console.error('找不到 ' + id); continue; }
+    try {
+      const qh = JSON.parse(mm[0]);
+      if (typeof qh.answer === 'string' && qh.answer.indexOf('/') >= 0) {
+        const oldAns = qh.answer;
+        qh.answer = oldAns.replace(/\s*\/\s*/g, ' ').trim();
+        qh.accepted_answers = (qh.accepted_answers || []).concat([oldAns]);
+        EDA_CONTENT = EDA_CONTENT.replace(mm[0], function () { return JSON.stringify(qh); });
+      }
+    } catch (e) { console.error(id + ' 答案修改失敗', e); }
+  }
+
+  // 4) H45：題目下一行補上 passerby 的中文解釋。
+  patch(
+    'let html=',
+    'if(q.id==="H45")prompt=String(prompt)+"\\npasserby 路人。";\nlet html=',
+    'H45 詞彙'
+  );
+
+  // 5) M76～M80：輸入框上方固定顯示句型，錯一次加第一個單字、錯兩次加第二個單字。
+  //    H46～H50：錯一次顯示句型，再錯一次顯示該題的轉彎方向。
+  const hintDefs =
+    'const edaHintData={' +
+    'M76:{mode:"always",pattern:"I + go to + 地點 + by + 交通工具 + every day.",words:["go to school","by bus"]},' +
+    'M77:{mode:"always",pattern:"主詞 + 過去式動詞 + to + 地點 + by + 交通工具 + 時間.",words:["went to Taipei","by train"]},' +
+    'M78:{mode:"always",pattern:"Excuse me, how can I + 動詞 + to + 地點 ?",words:["Excuse me","how can I get to"]},' +
+    'M79:{mode:"always",pattern:"Go straight along + 地點 + and then turn right at + 地點 .",words:["Go straight","turn right"]},' +
+    'M80:{mode:"always",pattern:"The + 地點 + is + 介係詞 + the + 地點 .",words:["across from","supermarket"]},' +
+    'H46:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn right → Turn left"]},' +
+    'H47:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn right → Turn left"]},' +
+    'H48:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]},' +
+    'H49:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]},' +
+    'H50:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]}};\n' +
+    'function edaHintsHtml(q,s){let cfg=edaHintData[String(q&&q.id)];if(!cfg)return "";' +
+    'let tries=Number(s&&s.tries)||0;' +
+    'let showPattern=cfg.mode==="always"||tries>=1;' +
+    'let level=cfg.mode==="always"?tries:(tries>=2?1:0);' +
+    'let lines=[];' +
+    'if(showPattern&&cfg.pattern)lines.push(`<b>💡 句型：</b>${esc(cfg.pattern)}`);' +
+    'for(let i=0;i<Math.min(level,cfg.words.length);i++)lines.push(`<b>🔤 單字提示：</b>${esc(cfg.words[i])}`);' +
+    'if(!lines.length)return "";' +
+    'return `<div id="edaHintBox" style="background:#fff8dc;border:2px dashed #e0a800;border-radius:12px;padding:10px 14px;margin:10px 0;line-height:1.8">${lines.map(x=>`<div>${x}</div>`).join("")}</div>`;}\n';
+
+  patch(
+    'function render(){',
+    hintDefs + 'function render(){',
+    '提示函式'
+  );
+  patch(
+    'if(!options.length&&!isPair&&!isTile&&!isLetter&&!edaIsVerbBlank(q)&&!edaMIs(q))html+=',
+    'html+=edaHintsHtml(q,s);\nif(!options.length&&!isPair&&!isTile&&!isLetter&&!edaIsVerbBlank(q)&&!edaMIs(q))html+=',
+    '提示位置'
   );
 })();
 
