@@ -704,6 +704,7 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
 /* 一人一台模式：保留原本小組棋盤，增加簡短競賽資訊 */
 .classroom-solo-setup #two,.classroom-solo-setup #three,.classroom-solo-setup #playerCountInstruction{display:none!important}
 .classroom-solo-playing #game .topbar button[onclick="endGameConfirm()"]{display:none!important}
+body.classroom-guard{overscroll-behavior-y:contain}
 #classroomRaceStats{background:#fff6dc;border:2px solid #f0c369;border-radius:12px;padding:9px;margin:5px 0 8px;font-weight:800;color:#244d7c;text-align:center;line-height:1.5}
 #classroomRaceNotice{background:#e1f3ff;border:2px solid #3b96df;border-radius:12px;padding:10px;margin:5px 0 8px;font-size:17px;font-weight:900;color:#1f578f;text-align:center}
 #classroomRaceNotice.race-warning{background:#fff0da;border-color:#ed9940;color:#9c4b16}
@@ -3411,7 +3412,7 @@ if (matched === 4) {
 }
 
 /* 玩家設定 */
-function showHome(){document.body.classList.remove('classroom-solo-setup','classroom-solo-playing');showPage("home")}
+function showHome(){document.body.classList.remove('classroom-solo-setup','classroom-solo-playing','classroom-guard');showPage("home")}
 function showSetup(){
  document.getElementById('tierSelectorHeading').textContent='📚 Choose Your Challenge Level｜請選擇小組難度';
  document.getElementById('tierSelectorNote').textContent='單機模式的玩家共用這次選擇的難度。';
@@ -5584,6 +5585,7 @@ let classroomUid = null;
 let classroomRoom = null;
 let classroomGroupId = null;
 let classroomGroupName = "";
+let classroomOwnTier = null;
 let classroomRole = null;
 let classroomRoomData = null;
 let classroomGroups = [];
@@ -5604,6 +5606,15 @@ let classroomSaveWriteChain=Promise.resolve();
 let classroomRestoring=false;
 let teacherTierDraft=new Map();
 const validClassroomTier=x=>['easy','medium','hard'].includes(x);
+function classroomAssignedTier(){
+ const assigned=classroomRoomData?.studentTiers?.[classroomGroupId];
+ return validClassroomTier(assigned)?assigned:(validClassroomTier(classroomOwnTier)?classroomOwnTier:null);
+}
+function classroomCanJoin(data){
+ if(data?.status==='waiting')return true;
+ const started=data?.startedAt?.toMillis?.();
+ return data?.status==='playing'&&Number.isFinite(started)&&Date.now()<started+(Number(data.durationMinutes)||10)*60000;
+}
 const CLASSROOM_SESSION_KEY='english-city-classroom-session-v1';
 function classroomSaveSession(){
  if(!classroomRoom||!classroomUid||!['teacher','student'].includes(classroomRole))return;
@@ -5621,7 +5632,8 @@ function classroomClearSession(){
  try{sessionStorage.removeItem(CLASSROOM_SESSION_KEY);}catch(err){console.warn('無法清除重連資訊',err);}
 }
 window.addEventListener('beforeunload',event=>{
- if(!classroomRoom||!classroomUid||classroomRoomData?.status==='finished')return;
+ if(!document.body.classList.contains('classroom-guard'))return;
+ if(classroomRoomData?.status==='finished')return;
  event.preventDefault();
  event.returnValue='';
 });
@@ -5739,6 +5751,7 @@ function classroomCleanSubscription(){
   if(classroomSaveTimer){clearTimeout(classroomSaveTimer);classroomSaveTimer=null;}
 }
 function classroomShowLobby(){
+  document.body.classList.add('classroom-guard');
   for(const p of ['home','setup','game','results'])document.getElementById(p).classList.add('hidden');
   document.getElementById('classroomLobby').classList.remove('hidden');
 }
@@ -5774,7 +5787,7 @@ async function classroomOpenTeacher(){
   }catch(err){classroomFailure(err);}
 }
 function classroomOpenStudent(){
-  classroomRole='student';classroomRoom=null;classroomGroupId=null;classroomTeamId=null;classroomRoomData=null;classroomGroups=[];classroomShowLobby();classroomRenderTeacherTiers();
+  classroomRole='student';classroomRoom=null;classroomGroupId=null;classroomTeamId=null;classroomOwnTier=null;classroomRoomData=null;classroomGroups=[];classroomShowLobby();classroomRenderTeacherTiers();
   document.getElementById('classroomHeading').textContent='👥 學生加入房間';
   document.getElementById('classroomStudentForm').classList.remove('hidden');
   document.getElementById('classroomTeacherButtons').classList.add('hidden');
@@ -5791,7 +5804,7 @@ async function classroomJoinRoom(){
     const ref=classroomDb.collection('classrooms').doc(code);
     const snap=await ref.get();
     if(!snap.exists)throw Error('找不到此房間，請重新確認代碼。');
-    if(snap.data().status!=='waiting')throw Error('遊戲已經開始，無法加入新組。');
+    if(!classroomCanJoin(snap.data()))throw Error('遊戲已結束或時間已到，無法加入。');
     classroomRoom=code;
     classroomTeamId=groupName;
     classroomGroupName='第'+Number(groupName.slice(1))+'組';
@@ -5804,9 +5817,9 @@ async function classroomJoinRoom(){
     chooseCount(1);showPage('setup');
     document.querySelector('input[name="tier"][value="medium"]').checked=true;
     document.getElementById('tierSelectorHeading').textContent='📚 Choose Your Challenge Level｜選擇你的遊戲難度';
-    document.getElementById('tierSelectorNote').textContent='老師可在遊戲開始前調整你的難度。';
+    document.getElementById('tierSelectorNote').textContent=snap.data().status==='playing'?'遊戲已開始，將使用你選擇的難度與剩餘時間。':'老師可在遊戲開始前調整你的難度。';
     document.body.classList.add('classroom-solo-setup');
-    document.getElementById('setupStartBtn').textContent='✅ 確認我的角色並等待老師開始';
+    document.getElementById('setupStartBtn').textContent=snap.data().status==='playing'?'✅ 確認並加入遊戲':'✅ 確認我的角色並等待老師開始';
   }catch(err){classroomFailure(err);}
 }
 function classroomReadPlayerSetup(){
@@ -5834,11 +5847,15 @@ async function classroomRegisterGroup(){
     if(currentMembers.some(g=>g.players?.[0]?.avatar===ps[0].avatar))throw Error('同組已有人選這個角色，請改選其他角色。');
     const ref=classroomDb.collection('classrooms').doc(classroomRoom);
     const groupRef=ref.collection('groups').doc(classroomGroupId);
+    const selectedTier=readChosenTier();
     await classroomDb.runTransaction(async tx=>{
       const room=await tx.get(ref);
-      if(!room.exists||room.data().status!=='waiting')throw Error('老師已經開始遊戲，無法加入。');
-      tx.set(groupRef,{ownerUid:classroomUid,name:classroomGroupName+' · '+ps[0].name,teamId:classroomTeamId,difficulty:readChosenTier(),players:[{...ps[0],position:0}],totalCoins:100,correct:0,attempted:0,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      const previous=await tx.get(groupRef);
+      if(!room.exists||!classroomCanJoin(room.data()))throw Error('遊戲已結束或時間已到，無法加入。');
+      if(previous.exists&&room.data().status==='playing')throw Error('你已加入此房間，請使用原分頁重新連線，避免覆蓋進度。');
+      tx.set(groupRef,{ownerUid:classroomUid,name:classroomGroupName+' · '+ps[0].name,teamId:classroomTeamId,difficulty:selectedTier,players:[{...ps[0],position:0}],totalCoins:100,correct:0,attempted:0,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
     });
+    classroomOwnTier=selectedTier;
     delete EDA_DONE_BY_PLAYER[classroomUid];
     classroomSaveSession();
     classroomSubscribe();
@@ -5950,7 +5967,7 @@ function classroomSubscribe(){
     } else if(startMillis){
       classroomText('🏫 房間 '+classroomRoom+'｜遊戲已開始');
       if(classroomRole==='student' && !classroomActuallyPlaying && !classroomFinishTriggered){
-        const tier=data.studentTiers?.[classroomGroupId];
+        const tier=classroomAssignedTier();
         if(!validClassroomTier(tier)){classroomText('尚未收到老師指定的難度，請通知老師。');return;}
         classroomActuallyPlaying=true;
         classroomLaunchLocalGame();
@@ -6111,9 +6128,9 @@ function classroomBackHome(){
  classroomPendingRaceMessage='';if(classroomRaceHideTimer)clearTimeout(classroomRaceHideTimer);
   classroomCleanSubscription();
   classroomCancelEnd();
-  classroomRoom=null;classroomGroupId=null;classroomRole=null;
+  classroomRoom=null;classroomGroupId=null;classroomRole=null;classroomOwnTier=null;
   classroomActuallyPlaying=false;classroomFinishTriggered=false;classroomTeamId=null;classroomPreviousTeamRank=null;classroomPreviousTeamRows=null;
-  document.body.classList.remove('classroom-solo-setup','classroom-solo-playing');
+  document.body.classList.remove('classroom-solo-setup','classroom-solo-playing','classroom-guard');
   document.getElementById('classroomRaceStats').classList.add('hidden');
   document.getElementById('classroomRaceNotice').classList.add('hidden');
   document.getElementById('classroomLobby').classList.add('hidden');
@@ -6163,6 +6180,7 @@ async function classroomReconnect(){
    document.getElementById('classroomStartBtn').disabled=roomData.status!=='waiting';
   }else{
    classroomTeamId=group.teamId;
+   classroomOwnTier=group.difficulty;
    classroomGroupName='第'+Number(String(group.teamId).slice(1))+'組';
    EDA_DONE_BY_PLAYER[classroomUid]=new Set(Array.isArray(saved.completedGroups)?saved.completedGroups.filter(id=>EDA_VALID.includes(id)):[]);
    if(typeof saved.lastQuestionType==='string'){
@@ -8188,7 +8206,7 @@ startGame=function(){chosenTier=readChosenTier();resetTierPools();TIER_ORIGINAL_
 // Classroom uses an early-captured startGame reference. Read the level before launching it.
 const TIER_CLASSROOM_LAUNCH=classroomLaunchLocalGame;
 classroomLaunchLocalGame=function(){
- const assigned=classroomRoomData?.studentTiers?.[classroomGroupId];
+ const assigned=classroomAssignedTier();
  if(!validClassroomTier(assigned))throw Error('Missing teacher assignment');
  chosenTier=assigned;resetTierPools();
  return TIER_CLASSROOM_LAUNCH();
@@ -8983,7 +9001,7 @@ const EDA_LEGACY_OPEN_FOR_SPECIALS = showTask;
 const EDA_FINAL_ROUTER_LEVELS = {easy:'E',medium:'M',hard:'H'};
 function edaOpenFinalQuestionForTile(position) {
   const level = classroomRole === 'student' && classroomActuallyPlaying
-    ? classroomRoomData?.studentTiers?.[classroomGroupId]
+    ? classroomAssignedTier()
     : readChosenTier();
   const tier = EDA_FINAL_ROUTER_LEVELS[level] || 'H';
   const id = edaPick(tier);
