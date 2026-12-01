@@ -8115,6 +8115,7 @@ showOverlay=function(){
 #edaBrowseBar select{max-width:min(32vw,280px);padding:7px 9px;border-radius:9px;border:2px solid #8fb9e8;background:#fff;color:#1c2450;font-size:14px}
 #edaBrowseBar button{padding:7px 11px;border-radius:9px;border:2px solid #8fb9e8;background:#3a7bd5;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
 #edaBrowseBar button.close{background:#b92e32;border-color:#ffb3b5;margin-left:auto}
+#edaBrowseAnswer{display:none;flex-basis:100%;background:#fff;color:#1c2450;border-radius:9px;padding:8px 10px;font-size:14px;line-height:1.55;white-space:pre-wrap}
 #edaApprovedOverlay.browsing{flex-direction:column;gap:8px;padding:8px}
 #edaApprovedOverlay.browsing #edaBrowseBar{display:flex}
 #edaApprovedOverlay.browsing #edaFramePanel{flex:1 1 auto;height:auto;min-height:0}
@@ -8131,7 +8132,9 @@ showOverlay=function(){
     <select id="edaBrowseId" aria-label="選擇題號" onchange="edaBrowseOpen(this.value)"></select>
     <button type="button" onclick="edaBrowseStep(-1)">◀ 上一題</button>
     <button type="button" onclick="edaBrowseStep(1)">下一題 ▶</button>
+    <button type="button" id="edaBrowseAnswerBtn" onclick="edaBrowseToggleAnswer()">👁 顯示答案</button>
     <button type="button" class="close" onclick="edaCloseBrowse()">✕ 關閉題庫</button>
+    <div id="edaBrowseAnswer"></div>
   </div>
   <div id="edaFramePanel">
     <iframe id="edaFrame" title="English City Adventure 題目作答區" allow="microphone" loading="eager"></iframe>
@@ -8856,6 +8859,13 @@ EDA_CONTENT = EDA_CONTENT.replace(
     "if(edaIsTargetReorder(q))prompt=edaReorderChinese(q);\n const __answerText=String(getAnswer(q)||'').trim();\n if((String(q.type).includes('字母重組')||String(q.type).includes('完整拼字'))&&__answerText&&String(prompt).toLowerCase().includes(__answerText.toLowerCase()))prompt=String(q.type).includes('完整拼字')?'請看圖片，輸入完整的英文單字。':'請看圖片，將字母排列成正確的英文單字。';",
     '看圖題答案提示'
   );
+
+  // 題庫瀏覽用：提供標準答案給老師核對，不影響學生畫面。
+  edaPatch(
+    "  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
+    "  window.EDA_BROWSE_ANSWERS=function(ids){\n    return (ids||[]).map(function(id){\n      var q=MAP[id];if(!q)return {id:id,answer:''};\n      var opts=getOpts(q),a=getAnswer(q);\n      function fmt(v){if(v&&typeof v==='object')return JSON.stringify(v);var n=Number(v);if(opts.length&&String(v).trim()!==''&&Number.isInteger(n)&&opts[n]!=null)return String(opts[n]);return String(v==null?'':v)}\n      if(Array.isArray(a))a=a.map(fmt).join(' / ');else a=fmt(a);\n      return {id:id,answer:a};\n    });\n  };\n  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
+    '題庫答案'
+  );
 })();
 
 function edaLaunch(id){
@@ -8880,6 +8890,7 @@ function edaLaunch(id){
      if(typeof f.contentWindow?.EDA_OPEN_APPROVED!=='function')throw new Error('內嵌題目頁初始化失敗');
      if(f.contentWindow.EDA_OPEN_APPROVED(edaActiveId)===false)throw new Error('題目資料無法開啟：'+edaActiveId);
      edaFrameLoaded=true;
+     if(edaBrowseMode)edaBrowseRefreshAnswer();
      document.getElementById('edaLoadProblem')?.remove();
    }catch(err){console.error('題目載入錯誤',err);showLoadError(err.message)}
  };
@@ -8890,7 +8901,7 @@ function edaLaunch(id){
 }
 
 /* 老師專用題庫瀏覽：直接顯示學生看到的題目畫面，不計分、不影響棋盤。 */
-let edaBrowseTier='E',edaBrowseId='E01',edaBrowseRollBefore=null;
+let edaBrowseTier='E',edaBrowseId='E01',edaBrowseRollBefore=null,edaBrowseShowAnswer=false;
 function edaBrowseList(tier){
   return EDA_VALID.filter(function(id){return id.charAt(0)===tier;});
 }
@@ -8908,6 +8919,37 @@ function edaBrowseFill(){
     idSel.appendChild(o);
   });
   idSel.value=edaBrowseId;
+}
+function edaBrowseGroupIds(id){
+  const ranges={'H61':[61,65],'H66':[66,70],'H71':[71,75],'H81':[81,83],'H84':[84,86],'H87':[87,90]};
+  const key=edaGroupKey(id),r=ranges[key];
+  if(!r)return [id];
+  const out=[];
+  for(let n=r[0];n<=r[1];n++)out.push('H'+n);
+  return out;
+}
+function edaBrowseAnswerText(){
+  const f=document.getElementById('edaFrame');
+  try{
+    if(f.contentWindow&&typeof f.contentWindow.EDA_BROWSE_ANSWERS==='function'){
+      const rows=f.contentWindow.EDA_BROWSE_ANSWERS(edaBrowseGroupIds(edaBrowseId));
+      return rows.map(function(r){return r.id+'：'+String(r.answer||'（無文字答案）');}).join('\n');
+    }
+  }catch(e){}
+  return '';
+}
+function edaBrowseRefreshAnswer(){
+  const box=document.getElementById('edaBrowseAnswer');
+  if(!box)return;
+  if(!edaBrowseShowAnswer){box.style.display='none';box.textContent='';return;}
+  box.textContent='答案：\n'+(edaBrowseAnswerText()||'（此題沒有可顯示的文字答案）');
+  box.style.display='block';
+}
+function edaBrowseToggleAnswer(){
+  edaBrowseShowAnswer=!edaBrowseShowAnswer;
+  const btn=document.getElementById('edaBrowseAnswerBtn');
+  if(btn)btn.textContent=edaBrowseShowAnswer?'🙈 隱藏答案':'👁 顯示答案';
+  edaBrowseRefreshAnswer();
 }
 function edaOpenBrowse(){
   if(classroomRole!=='teacher'){
@@ -8942,6 +8984,7 @@ function edaBrowseOpen(id){
     try{
       if(f.contentWindow.EDA_OPEN_APPROVED(id)===false)throw new Error('此題無法開啟：'+id);
       edaActiveId=id;
+      edaBrowseRefreshAnswer();
       return;
     }catch(err){
       console.error('題庫瀏覽切換失敗',err);
@@ -8974,6 +9017,9 @@ function edaCloseBrowse(){
   layer.style.display='none';
   document.body.classList.remove('modal-open');
   edaActiveId=null;edaFrameLoaded=false;questionActive=false;
+  edaBrowseShowAnswer=false;
+  const btn=document.getElementById('edaBrowseAnswerBtn');if(btn)btn.textContent='👁 顯示答案';
+  const box=document.getElementById('edaBrowseAnswer');if(box){box.style.display='none';box.textContent='';}
   const roll=document.getElementById('rollBtn');
   if(roll&&edaBrowseRollBefore===false)roll.disabled=false;
   edaBrowseRollBefore=null;
