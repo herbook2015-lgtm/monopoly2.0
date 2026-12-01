@@ -2201,6 +2201,7 @@ body.classroom-guard{overscroll-behavior-y:contain}
     <button id="classroomEndBtn" class="hidden" style="background:#b92e32;color:white;margin:8px" onclick="classroomAskEnd()">⏹ 提前結束全班遊戲／公布排名</button>
     <div id="classroomEndConfirm" class="hidden" style="padding:16px;background:#fff0e9;border:2px solid #c84e40;border-radius:14px;margin:12px 0"><strong>確定要結束全班競賽嗎？</strong><p>所有學生將停止答題，依資料庫已成功同步的金幣結算個人排名。尚未完成或尚未同步的答題不計分。此操作無法復原。</p><button style="background:#b92e32;color:white" id="classroomConfirmEndBtn" onclick="classroomEndAll()">確定結束並公布排名</button> <button class="secondary" onclick="classroomCancelEnd()">取消，繼續遊戲</button></div>
     <button class="secondary" onclick="classroomShowRanks()">🏆 查看排行榜</button>
+    <button class="secondary" onclick="edaOpenBrowse()">📚 題庫瀏覽（老師）</button>
   </div>
   <div id="classroomWaitingButtons" class="hidden">
     <button class="secondary" onclick="classroomShowRanks()">🏆 查看目前排行榜</button>
@@ -8110,9 +8111,28 @@ showOverlay=function(){
 #edaApprovedOverlay.active{display:flex!important}
 #edaFramePanel{width:min(1080px,99vw);height:min(96vh,950px);background:#fff4d3;border:7px solid #f0bd2e;border-bottom:12px solid #c68b1e;border-radius:25px;overflow:hidden;box-shadow:0 15px 50px rgba(0,0,0,.35)}
 #edaFrame{width:100%;height:100%;border:0;background:#fff9e6}
+#edaBrowseBar{display:none;box-sizing:border-box;width:min(1080px,99vw);padding:8px 10px;gap:8px;align-items:center;flex-wrap:wrap;background:#1c2450;color:#fff;border-radius:14px;font:14px Arial,'Microsoft JhengHei',sans-serif;box-shadow:0 4px 16px #0006}
+#edaBrowseBar select{max-width:min(32vw,280px);padding:7px 9px;border-radius:9px;border:2px solid #8fb9e8;background:#fff;color:#1c2450;font-size:14px}
+#edaBrowseBar button{padding:7px 11px;border-radius:9px;border:2px solid #8fb9e8;background:#3a7bd5;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+#edaBrowseBar button.close{background:#b92e32;border-color:#ffb3b5;margin-left:auto}
+#edaApprovedOverlay.browsing{flex-direction:column;gap:8px;padding:8px}
+#edaApprovedOverlay.browsing #edaBrowseBar{display:flex}
+#edaApprovedOverlay.browsing #edaFramePanel{flex:1 1 auto;height:auto;min-height:0}
 </style>
 <!-- 270 題最後定案作答視窗：擲骰走完後，題目在此顯示 -->
 <div id="edaApprovedOverlay" role="dialog" aria-modal="true" aria-label="English City Adventure 題目" style="display:none">
+  <div id="edaBrowseBar" role="toolbar" aria-label="題庫瀏覽">
+    <strong>📚 題庫瀏覽</strong>
+    <select id="edaBrowseTier" aria-label="選擇難度" onchange="edaBrowseTierChanged()">
+      <option value="E">E · 初級（E01–E90）</option>
+      <option value="M">M · 中級（M01–M90）</option>
+      <option value="H">H · 高級（H01–H90）</option>
+    </select>
+    <select id="edaBrowseId" aria-label="選擇題號" onchange="edaBrowseOpen(this.value)"></select>
+    <button type="button" onclick="edaBrowseStep(-1)">◀ 上一題</button>
+    <button type="button" onclick="edaBrowseStep(1)">下一題 ▶</button>
+    <button type="button" class="close" onclick="edaCloseBrowse()">✕ 關閉題庫</button>
+  </div>
   <div id="edaFramePanel">
     <iframe id="edaFrame" title="English City Adventure 題目作答區" allow="microphone" loading="eager"></iframe>
   </div>
@@ -8706,7 +8726,7 @@ EDA_CONTENT = EDA_CONTENT.replace(
 
 const EDA_VALID=["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E14", "E15", "E16", "E17", "E18", "E19", "E20", "E21", "E22", "E23", "E24", "E25", "E26", "E27", "E28", "E29", "E30", "E31", "E32", "E33", "E34", "E35", "E36", "E37", "E38", "E39", "E40", "E41", "E42", "E43", "E44", "E45", "E46", "E47", "E48", "E49", "E50", "E51", "E52", "E53", "E54", "E55", "E56", "E57", "E58", "E59", "E60", "E61", "E62", "E63", "E64", "E65", "E66", "E67", "E68", "E69", "E70", "E71", "E72", "E73", "E74", "E75", "E76", "E77", "E78", "E79", "E80", "E81", "E82", "E83", "E84", "E85", "E86", "E87", "E88", "E89", "E90", "H01", "H02", "H03", "H04", "H05", "H06", "H07", "H08", "H09", "H10", "H11", "H12", "H13", "H14", "H15", "H16", "H17", "H18", "H19", "H20", "H21", "H22", "H23", "H24", "H25", "H26", "H27", "H28", "H29", "H30", "H31", "H32", "H33", "H34", "H35", "H36", "H37", "H38", "H39", "H40", "H41", "H42", "H43", "H44", "H45", "H46", "H47", "H48", "H49", "H50", "H51", "H52", "H53", "H54", "H55", "H56", "H57", "H58", "H59", "H60", "H61", "H62", "H63", "H64", "H65", "H66", "H67", "H68", "H69", "H70", "H71", "H72", "H73", "H74", "H75", "H76", "H77", "H78", "H79", "H80", "H81", "H82", "H83", "H84", "H85", "H86", "H87", "H88", "H89", "H90", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29", "M30", "M31", "M32", "M33", "M34", "M35", "M36", "M37", "M38", "M39", "M40", "M41", "M42", "M43", "M44", "M45", "M46", "M47", "M48", "M49", "M50", "M51", "M52", "M53", "M54", "M55", "M56", "M57", "M58", "M59", "M60", "M61", "M62", "M63", "M64", "M65", "M66", "M67", "M68", "M69", "M70", "M71", "M72", "M73", "M74", "M75", "M76", "M77", "M78", "M79", "M80", "M81", "M82", "M83", "M84", "M85", "M86", "M87", "M88", "M89", "M90"];
 const EDA_DONE_BY_PLAYER=Object.create(null);
-let edaActiveId=null,edaFrameLoaded=false,edaPanel=null,edaFrame=null;
+let edaActiveId=null,edaFrameLoaded=false,edaBrowseMode=false,edaPanel=null,edaFrame=null;
 function edaPlayerId(){return (typeof classroomRole!=='undefined'&&classroomRole==='student'&&typeof classroomUid!=='undefined'&&classroomUid)?classroomUid:String(currentPlayer)}
 function edaGroupKey(id){let n=parseInt(id.slice(1));if(id[0]==='H'){for(let [a,b] of [[61,65],[66,70],[71,75],[81,83],[84,86],[87,90]])if(n>=a&&n<=b)return 'H'+a;}return id}
 function edaPick(tier){
@@ -8868,7 +8888,101 @@ function edaLaunch(id){
  // A visible message replaces the silent failure if the iframe never loads.
  setTimeout(()=>{if(edaActiveId===id&&!edaFrameLoaded&&layer.classList.contains('active'))showLoadError('題目畫面沒有完成載入，請按重新載入題目。')},2500);
 }
+
+/* 老師專用題庫瀏覽：直接顯示學生看到的題目畫面，不計分、不影響棋盤。 */
+let edaBrowseTier='E',edaBrowseId='E01',edaBrowseRollBefore=null;
+function edaBrowseList(tier){
+  return EDA_VALID.filter(function(id){return id.charAt(0)===tier;});
+}
+function edaBrowseFill(){
+  const tierSel=document.getElementById('edaBrowseTier');
+  const idSel=document.getElementById('edaBrowseId');
+  if(!tierSel||!idSel)return;
+  const ids=edaBrowseList(tierSel.value);
+  if(ids.indexOf(edaBrowseId)<0)edaBrowseId=ids[0]||'';
+  idSel.textContent='';
+  ids.forEach(function(id){
+    const o=document.createElement('option');
+    o.value=id;
+    o.textContent=id+' · '+String(window.EDA_TYPE_LOOKUP&&window.EDA_TYPE_LOOKUP[id]||'');
+    idSel.appendChild(o);
+  });
+  idSel.value=edaBrowseId;
+}
+function edaOpenBrowse(){
+  if(classroomRole!=='teacher'){
+    alert('題庫瀏覽僅供老師模式使用。');
+    return;
+  }
+  if(!edaBrowseMode){
+    edaBrowseMode=true;
+    edaBrowseRollBefore=document.getElementById('rollBtn').disabled;
+    const layer=document.getElementById('edaApprovedOverlay');
+    layer.classList.add('browsing');
+    edaBrowseFill();
+    edaBrowseOpen(edaBrowseId||'E01');
+  }
+}
+function edaBrowseOpen(id){
+  if(classroomRole!=='teacher')return;
+  if(!edaBrowseMode){
+    edaBrowseMode=true;
+    edaBrowseRollBefore=document.getElementById('rollBtn').disabled;
+    document.getElementById('edaApprovedOverlay').classList.add('browsing');
+    edaBrowseFill();
+  }
+  const ids=edaBrowseList(document.getElementById('edaBrowseTier').value);
+  if(ids.indexOf(id)<0)id=ids[0];
+  if(!id)return;
+  edaBrowseId=id;
+  const idSel=document.getElementById('edaBrowseId');
+  if(idSel)idSel.value=id;
+  const f=document.getElementById('edaFrame');
+  if(edaFrameLoaded&&f.contentWindow&&typeof f.contentWindow.EDA_OPEN_APPROVED==='function'){
+    try{
+      if(f.contentWindow.EDA_OPEN_APPROVED(id)===false)throw new Error('此題無法開啟：'+id);
+      edaActiveId=id;
+      return;
+    }catch(err){
+      console.error('題庫瀏覽切換失敗',err);
+    }
+  }
+  edaLaunch(id);
+}
+function edaBrowseTierChanged(){
+  const tierSel=document.getElementById('edaBrowseTier');
+  const ids=edaBrowseList(tierSel.value);
+  edaBrowseTier=tierSel.value;
+  edaBrowseId=ids[0]||'';
+  edaBrowseFill();
+  edaBrowseOpen(edaBrowseId);
+}
+function edaBrowseStep(delta){
+  const tierSel=document.getElementById('edaBrowseTier');
+  const ids=edaBrowseList(tierSel?tierSel.value:edaBrowseTier);
+  if(!ids.length)return;
+  let i=ids.indexOf(edaBrowseId);
+  if(i<0)i=0;
+  i=(i+delta+ids.length)%ids.length;
+  edaBrowseOpen(ids[i]);
+}
+function edaCloseBrowse(){
+  if(!edaBrowseMode)return;
+  edaBrowseMode=false;
+  const layer=document.getElementById('edaApprovedOverlay');
+  layer.classList.remove('active','browsing');
+  layer.style.display='none';
+  document.body.classList.remove('modal-open');
+  edaActiveId=null;edaFrameLoaded=false;questionActive=false;
+  const roll=document.getElementById('rollBtn');
+  if(roll&&edaBrowseRollBefore===false)roll.disabled=false;
+  edaBrowseRollBefore=null;
+}
+document.addEventListener('keydown',function(e){
+  if(edaBrowseMode&&e.key==='Escape')edaCloseBrowse();
+});
 window.addEventListener('message',function(e){
+ if(edaBrowseMode)return;
  if(e.source!==document.getElementById('edaFrame').contentWindow||!e.data||e.data.kind!=='EDA_CHAPTER_COMPLETED'||!edaActiveId)return;
  const d=e.data;
  const me=players[currentPlayer];
