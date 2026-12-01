@@ -2106,6 +2106,58 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
     font-size: 16px;
   }
 }
+/* 透明骰子舞台：只繪製骰子，不覆蓋棋盤背景。 */
+#game #diceStage #diceResult {
+  perspective: 600px;
+  overflow: visible;
+  background: transparent;
+}
+.game-die {
+  position: relative;
+  width: 70px;
+  height: 70px;
+  transform-style: preserve-3d;
+}
+.game-die.is-rolling {
+  transition: transform 850ms cubic-bezier(.2,.8,.3,1);
+}
+.game-die-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  padding: 9px;
+  border-radius: 12px;
+  background: linear-gradient(145deg,#fff,#e6e4f0);
+  box-shadow: inset 0 0 9px #0002, 0 2px 5px #19345633;
+  backface-visibility: hidden;
+}
+.game-die-face-1 { transform: translateZ(35px); }
+.game-die-face-6 { transform: rotateY(180deg) translateZ(35px); }
+.game-die-face-2 { transform: rotateY(90deg) translateZ(35px); }
+.game-die-face-5 { transform: rotateY(-90deg) translateZ(35px); }
+.game-die-face-3 { transform: rotateX(90deg) translateZ(35px); }
+.game-die-face-4 { transform: rotateX(-90deg) translateZ(35px); }
+.game-die-dot {
+  width: 13px;
+  height: 13px;
+  align-self: center;
+  justify-self: center;
+  border-radius: 50%;
+  background: #3d356b;
+  box-shadow: inset 0 2px 3px #0006;
+}
+.game-die-face-1 .game-die-dot { width: 18px; height: 18px; background: #e83e68; }
+.game-die-center { grid-area: 2 / 2; }
+.game-die-tl { grid-area: 1 / 1; }
+.game-die-tr { grid-area: 1 / 3; }
+.game-die-ml { grid-area: 2 / 1; }
+.game-die-mr { grid-area: 2 / 3; }
+.game-die-bl { grid-area: 3 / 1; }
+.game-die-br { grid-area: 3 / 3; }
+@media (prefers-reduced-motion: reduce) {
+  .game-die.is-rolling { transition: none; }
+}
 </style>
 </head>
 <body>
@@ -2234,7 +2286,16 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
       <div id="standby">Ready at START!</div>
 
       <div id="diceStage">
-  <div id="diceResult">🎲</div>
+  <div id="diceResult" role="img" aria-label="骰子準備就緒">
+    <div class="game-die" id="gameDie" aria-hidden="true">
+      <div class="game-die-face game-die-face-1"><span class="game-die-dot game-die-center"></span></div>
+      <div class="game-die-face game-die-face-2"><span class="game-die-dot game-die-tr"></span><span class="game-die-dot game-die-bl"></span></div>
+      <div class="game-die-face game-die-face-3"><span class="game-die-dot game-die-tr"></span><span class="game-die-dot game-die-center"></span><span class="game-die-dot game-die-bl"></span></div>
+      <div class="game-die-face game-die-face-4"><span class="game-die-dot game-die-tl"></span><span class="game-die-dot game-die-tr"></span><span class="game-die-dot game-die-bl"></span><span class="game-die-dot game-die-br"></span></div>
+      <div class="game-die-face game-die-face-5"><span class="game-die-dot game-die-tl"></span><span class="game-die-dot game-die-tr"></span><span class="game-die-dot game-die-center"></span><span class="game-die-dot game-die-bl"></span><span class="game-die-dot game-die-br"></span></div>
+      <div class="game-die-face game-die-face-6"><span class="game-die-dot game-die-tl"></span><span class="game-die-dot game-die-tr"></span><span class="game-die-dot game-die-ml"></span><span class="game-die-dot game-die-mr"></span><span class="game-die-dot game-die-bl"></span><span class="game-die-dot game-die-br"></span></div>
+    </div>
+  </div>
 </div>
       <button id="rollBtn" onclick="rollDice()">🎲 ROLL DICE</button>
     </div>
@@ -3550,7 +3611,7 @@ function startGame(){
  resetQuestionPools();
  hideOverlay();
  createBoard();updateBoard();updateScoreboard();updateTurn();
- document.getElementById("diceResult").textContent="🎲";
+ resetGameDie();
  document.getElementById("rollBtn").disabled=false;
  document.getElementById("gameNotice").textContent="所有角色已在 START 待命！";
  document.getElementById("standby").textContent=
@@ -3656,6 +3717,15 @@ async function showCompletedLapMessage(player,session){
   document.body.append(layer);
   try{await sleep(1800);}finally{layer.remove();}
 }
+const GAME_DIE_ANGLES = {1:[0,0],2:[0,-90],3:[-90,0],4:[90,0]};
+let gameDieSpins = 0;
+function resetGameDie(){
+ const die=document.getElementById('gameDie');
+ die.classList.remove('is-rolling');
+ die.style.transform='rotateX(0deg) rotateY(0deg)';
+ document.getElementById('diceResult').setAttribute('aria-label','骰子準備就緒');
+ gameDieSpins=0;
+}
 async function rollDice(){
  if(moving||gameEnded||questionActive)return;
  moving=true;
@@ -3665,13 +3735,15 @@ async function rollDice(){
 const dicePool = [1,1,1, 2,2,2, 3,3,3, 4];
 const dice = dicePool[Math.floor(Math.random() * dicePool.length)];
 
-const faces = ["","⚀","⚁","⚂","⚃"];
 const diceElement = document.getElementById("diceResult");
 
-/* 開始旋轉動畫 */
-diceElement.classList.remove("dice-landed");
-diceElement.textContent = "🎲";
-diceElement.classList.add("dice-rolling");
+/* 使用已決定的點數旋轉；不改變原本機率與移動邏輯。 */
+const die=document.getElementById('gameDie');
+const [faceX,faceY]=GAME_DIE_ANGLES[dice];
+gameDieSpins+=2;
+die.classList.add('is-rolling');
+die.style.transform=`rotateX(${faceX+gameDieSpins*360}deg) rotateY(${faceY+gameDieSpins*360}deg)`;
+diceElement.setAttribute('aria-label','骰子滾動中');
 
 document.getElementById("gameNotice").textContent =
   player.name + " 正在擲骰子！";
@@ -3680,10 +3752,8 @@ document.getElementById("gameNotice").textContent =
 await sleep(850);
 if (gameEnded || session !== sessionId) return;
 
-/* 停止旋轉，顯示真正點數 */
-diceElement.classList.remove("dice-rolling");
-diceElement.textContent = faces[dice];
-diceElement.classList.add("dice-landed");
+/* 旋轉結束時，正面即為實際點數。 */
+diceElement.setAttribute('aria-label','骰出 '+dice+' 點');
 
 document.getElementById("gameNotice").textContent =
   "🎲 " + player.name + " rolled " +
@@ -4101,7 +4171,7 @@ function nextTurn(){
  currentQuestion=null;
  document.querySelectorAll(".tile").forEach(t=>t.classList.remove("arriving"));
  updateBoard();updateScoreboard();updateTurn();
- document.getElementById("diceResult").textContent="🎲";
+  resetGameDie();
  document.getElementById("rollBtn").disabled=false;
  document.getElementById("gameNotice").textContent=(classroomRole==='student'&&classroomActuallyPlaying)?"繼續挑戰！請擲骰子！":"下一位玩家請擲骰子！";
  classroomShowPendingRace();
