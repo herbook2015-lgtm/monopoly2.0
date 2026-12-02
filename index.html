@@ -8999,6 +8999,46 @@ EDA_CONTENT = EDA_CONTENT.replace(
     'html+=edaHintsHtml(q,s);\nif(!options.length&&!isPair&&!isTile&&!isLetter&&!edaIsVerbBlank(q)&&!edaMIs(q))html+=',
     '提示位置'
   );
+
+  // 6) H46～H55：答案改成本課本句型（Walk along … Turn … at …），不再是路名＋箭頭。
+  //    判分仍走原本的「路名順序＋轉彎方向」語意判分，不影響學生作答。
+  const routeAnswers = {
+    H46: 'Walk along Riverside Road. Turn right at Pine Street. Turn left at Park Road.',
+    H47: 'Walk along Central Road. Turn right at Cedar Street. Turn left at Park Road.',
+    H48: 'Walk along Park Road. Turn left at Cedar Street. Turn right at Riverside Road.',
+    H49: 'Walk along Lakeside Road. Turn left at Pine Street. Turn right at Central Road.',
+    H50: 'Walk along Central Road. Turn left at Cedar Street. Turn right at Riverside Road.',
+    H51: 'Walk along Riverside Road. Turn right at Cedar Street. Turn left at Lakeside Road.',
+    H52: 'Walk along Central Road. Turn left at Pine Street. Turn right at Riverside Road.',
+    H53: 'Walk along Park Road. Turn right at Oak Street. Turn left at Riverside Road.',
+    H54: 'Walk along Riverside Road. Turn left at Pine Street. Turn right at Central Road.',
+    H55: 'Walk along Park Road. Turn left at Elm Street. Turn left at Central Road.'
+  };
+  Object.keys(routeAnswers).forEach(function (id) {
+    const at = EDA_CONTENT.indexOf('{"id":"' + id + '"');
+    const key = '"answer":"';
+    if (at < 0) { console.error('找不到 ' + id); return; }
+    const k = EDA_CONTENT.indexOf(key, at);
+    if (k < 0 || k - at > 600) { console.error(id + ' 找不到 answer 欄位'); return; }
+    const start = k + key.length;
+    const end = EDA_CONTENT.indexOf('"', start);
+    if (end < 0) { console.error(id + ' answer 欄位格式不符'); return; }
+    EDA_CONTENT = EDA_CONTENT.slice(0, start) + routeAnswers[id] + EDA_CONTENT.slice(end);
+  });
+
+  // 7) H46～H55：地圖路線那行路名放大，藍色虛線蓋住底圖時學生也能一眼看到。
+  patch(
+    '<div class="help">${esc(q.route||\'\')}　（按照地圖藍色虛線作答）</div>',
+    '<div class="help" style="font-size:21px;font-weight:800;color:#123f7a;line-height:1.7">${esc(q.route||\'\')}</div><div class="help" style="font-size:14px">（按照地圖藍色虛線作答）</div>',
+    'H46-H55 路名放大'
+  );
+
+  // 8) H76～H80：「指定：…」提示區放大到 20px，讓學生不會漏看。
+  patch(
+    '<div class="vocab">${q.usage?`<b>指定：${esc(q.usage)}</b>　`:\'\'}${esc(q.hint||\'\')}</div>',
+    '<div class="vocab" style="${q.usage?\'font-size:20px;line-height:1.7;padding:14px;font-weight:700\':\'\'}">${q.usage?`<b>指定：${esc(q.usage)}</b>　`:\'\'}${esc(q.hint||\'\')}</div>',
+    '指定用法放大'
+  );
 })();
 
 function edaLaunch(id){
