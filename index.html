@@ -2190,6 +2190,7 @@ body.classroom-guard{overscroll-behavior-y:contain}
 
 <section id="classroomLobby" class="screen panel hidden classroom-panel">
   <h2 id="classroomHeading">🏫 全班連線競賽</h2>
+  <p id="classroomRoomCode" class="classroom-status hidden" style="font-size:26px;font-weight:900;letter-spacing:3px;margin:4px 0 8px"></p>
   <p id="classroomStatus" class="classroom-status">請先建立或加入房間。</p>
   <button id="classroomReconnectBtn" class="hidden" onclick="classroomReconnect()">🔄 重新連線</button>
   <div id="classroomStudentForm" class="hidden">
@@ -5563,6 +5564,7 @@ function classroomRefreshRaceStats(){
 function classroomText(msg) {
   const el=document.getElementById('classroomStatus');
   if(el) el.textContent=msg;
+  classroomUpdateStayNote();
 }
 function classroomFailure(err){
   const map={
@@ -5603,6 +5605,12 @@ function classroomUpdateStayNote(){
   const note=document.getElementById('classroomStayNote');
   if(back)back.classList.toggle('hidden',waiting);
   if(note)note.classList.toggle('hidden',!waiting);
+  const rc=document.getElementById('classroomRoomCode');
+  if(rc){
+    const show=classroomRole==='teacher'&&!!classroomRoom;
+    rc.classList.toggle('hidden',!show);
+    rc.textContent=show?('🏫 房間代碼 '+classroomRoom):'';
+  }
 }
 async function classroomOpenTeacher(){
   classroomCancelEnd();document.getElementById('classroomEndBtn').classList.add('hidden');
@@ -5631,6 +5639,7 @@ async function classroomOpenTeacher(){
     if(!roomRef)throw Error('無法產生新房間，請重試。');
     classroomRoom=roomRef.id;
     classroomSaveSession();
+    classroomUpdateStayNote();
     document.getElementById('classroomTeacherButtons').classList.remove('hidden');
     classroomSubscribe();
   }catch(err){classroomFailure(err);}
