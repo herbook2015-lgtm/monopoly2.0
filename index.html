@@ -8294,40 +8294,59 @@ EDA_CONTENT = EDA_CONTENT.replace(
       "The post office is right next to the police station."
     ],
 
+    // H56～H60：go / get / travel 與 every day / each day / daily / on a daily basis
+    // 等合理同義問句一律判對；漏時間、助動詞錯、動詞未還原、問錯疑問詞仍判錯。
     H56: [
-      "How does Amy travel to school every day?",
+      "How does Amy go to school every day?",
       "How does Amy get to school every day?",
-      "How does Amy travel to school each day?"
+      "How does Amy travel to school every day?",
+      "How does Amy go to school each day?",
+      "How does Amy get to school each day?",
+      "How does Amy travel to school each day?",
+      "How does Amy go to school daily?",
+      "How does Amy get to school daily?",
+      "How does Amy travel to school daily?",
+      "How does Amy go to school on a daily basis?",
+      "How does Amy get to school on a daily basis?",
+      "How does Amy travel to school on a daily basis?"
     ],
 
     H57: [
+      "What did Jack take to the hospital yesterday?",
       "How did Jack go to the hospital yesterday?",
-      "How did Jack get to the hospital yesterday?"
+      "How did Jack get to the hospital yesterday?",
+      "How did Jack travel to the hospital yesterday?"
     ],
 
     H58: [
+      "How did Mary go to the supermarket last Sunday?",
       "How did Mary get to the supermarket last Sunday?",
-      "How did Mary travel to the supermarket last Sunday?"
+      "How did Mary travel to the supermarket last Sunday?",
+      "How did Mary ride to the supermarket last Sunday?"
     ],
 
     H59: [
-      "At what place did the tourist turn left?",
-      "Where did the tourist make a left turn?"
+      "Where did the tourist turn left?",
+      "Where did the tourist make a left turn?",
+      "Where did the tourist take a left turn?",
+      "Where did the tourist turn to the left?",
+      "At what place did the tourist turn left?"
     ],
 
     H60: [
-      "How do I get to the museum?",
       "How can I get to the museum?",
-      "How can you get to the museum?"
+      "How do I get to the museum?",
+      "How can you get to the museum?",
+      "How do you get to the museum?",
+      "How can we get to the museum?",
+      "How can I go to the museum?"
     ],
 
+    // H76：只保留完全符合指定句型（decide to / by + 交通工具 / instead of / because）
+    // 的標準寫法，其餘同義詞交叉組合由 edaSay76() 規則式判定。
     H76: [
-      "Because it is raining today, we decided to go by metro instead of by bike.",
-      "We decided to take the metro instead of riding bikes because it is raining today.",
-      "Because it is raining today, we decided to take the metro instead of riding our bikes.",
-      "We decided to take the metro instead of riding a bike because it is raining today.",
-      "Because it is raining today, we decided to take the metro instead of cycling.",
-      "We decided to go by subway instead of by bike because it is raining today."
+      "We decided to go by metro instead of by bike because it is raining today.",
+      "Because it is raining today, we decided to go by metro instead of by bike."
     ],
 
     H77: [
@@ -8736,6 +8755,181 @@ EDA_CONTENT = EDA_CONTENT.replace(
   }
 })();
 
+/* 2026-12-02：H46～H55 指路、H76～H80 中文翻英文口說交通翻譯 改成規則式判分。
+   目的：同義寫法（go/get/travel、make/take a right、because 子句放句首或句尾、
+   大小寫／標點／縮寫差異）都算對；但不符合指定句型、順序錯、多出錯誤指示仍判錯。 */
+(function () {
+  // 口說／打字答案統一正規化：大小寫、標點、縮寫都不影響判分
+  function edaSayText(s) {
+    var map = {
+      "can't": "cannot", "won't": "will not", "shan't": "shall not",
+      "isn't": "is not", "aren't": "are not", "wasn't": "was not", "weren't": "were not",
+      "doesn't": "does not", "didn't": "did not", "don't": "do not",
+      "couldn't": "could not", "wouldn't": "would not", "shouldn't": "should not",
+      "mustn't": "must not", "needn't": "need not",
+      "it's": "it is", "that's": "that is", "there's": "there is", "what's": "what is",
+      "he's": "he is", "she's": "she is", "i'm": "i am", "you're": "you are",
+      "we're": "we are", "they're": "they are", "let's": "let us"
+    };
+    var t = String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/[‘’]/g, "'");
+    t = t.replace(/\b[a-z]+'[a-z]+\b/g, function (m) { return map[m] || m; });
+    return t.replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  // H76：decide to / by + 交通工具 / instead of / because + 天氣（句首句尾皆可）
+  // 刻意不接受：take the metro instead of riding a bike、rather than、Because of the rain
+  function edaSay76(t) {
+    return /\b(?:have\s+)?decide(?:d|s)?\s+to\b/.test(t)
+      && /\bby\s+(?:metro|mrt|subway)\b/.test(t)
+      && /\binstead\s+of\b/.test(t)
+      && /\bby\s+(?:bike|bicycle)\b/.test(t)
+      && /\bbecause\s+(?!of\b)/.test(t)
+      && /\b(?:raining|rainy|rain)\b/.test(t);
+  }
+
+  // H77：Did + 主詞 + take/go ... or ... + yesterday
+  function edaSay77(t) {
+    return /\bdid\s+(?:i|you|he|she|we|they|it)\b/.test(t)
+      && /\bor\b/.test(t)
+      && /\bbus\b/.test(t)
+      && /\b(?:taxi|cab)\b/.test(t)
+      && /\bhospital\b/.test(t)
+      && /\byesterday\b/.test(t)
+      && /\b(?:take|takes|took|taking|go|goes|went|going|get|got|use|used|travel|traveled|travelled)\b/.test(t);
+  }
+
+  // H78：圖書館離此不遠 + 所以/因為 + can + 原形 + on foot / walk
+  function edaSay78(t, raw) {
+    return /\blibrary\b/.test(t)
+      && /\b(?:not\s+far|close\s+to|nearby|near|around\s+the\s+corner|short\s+walk|short\s+distance)\b/.test(t)
+      && (/\b(?:so|since|because|therefore|thus|and)\b/.test(t) || /[.!?。？！]/.test(String(raw)))
+      && /\bcan\b/.test(t)
+      && (/\bon\s+foot\b/.test(t) || /\bwalk(?:ing)?\b/.test(t))
+      && !/\bby\s+walking\b/.test(t);
+  }
+
+  // H79：usually + 開車上班 + but + 昨天沒開車 + 搭火車（後半句才是否定與火車）
+  function edaSay79(t) {
+    var m = /\b(?:but|however|yet|although|though)\b/.exec(t);
+    if (!m) return false;
+    var c = m.index;
+    var u = /\b(?:usually|normally|typically|often|every\s+day|everyday)\b/.exec(t);
+    if (!u || u.index > c) return false;
+    var d = /\b(?:drive|drives|driving|drove)\s+(?:his\s+|the\s+)?(?:car\s+)?to\s+work\b/.exec(t);
+    if (!d || d.index > c) return false;
+    var tr = /\b(?:take|takes|took|taking|by|ride|rides|rode)\s+(?:a\s+|the\s+)?train\b/.exec(t);
+    if (!tr || tr.index < c) return false;
+    var neg = /\b(?:did\s+not|never)\s+(?:drive|driving|driv)\b/.test(t)
+      || /\binstead\b/.test(t)
+      || /\bwithout\s+(?:driv|driving)\b/.test(t)
+      || /\byesterday\b/.test(t);
+    return neg;
+  }
+
+  // H80：If + 不想搭公車 + can + 搭計程車去博物館（公車要在 if 子句、計程車要在 can 之後）
+  function edaSay80(t) {
+    var can = /\bcan\b/.exec(t);
+    var want = /\bwant\b/.exec(t);
+    var bus = /\bbus\b/.exec(t);
+    var taxi = /\b(?:take|takes|took|go|goes|going|by)\s+(?:a\s+|the\s+)?(?:taxi|cab)\b/.exec(t);
+    return /\bif\b/.test(t)
+      && /\b(?:do\s+not|does\s+not|will\s+not|would\s+not|not)\s+want\b/.test(t)
+      && /\bmuseum\b/.test(t)
+      && !!can && !!want && !!bus && !!taxi
+      && bus.index > want.index && taxi.index > can.index;
+  }
+
+  // 只對 H76～H80 回傳 true／false，其餘題目回傳 null（交回原判分流程）
+  function edaSpeechVerdict(q, text) {
+    var id = String(q && q.id || '');
+    var n = parseInt(id.slice(1), 10);
+    if (id.charAt(0) !== 'H' || isNaN(n) || n < 76 || n > 80) return null;
+    var t = edaSayText(text);
+    if (!t) return false;
+    if (id === 'H76') return edaSay76(t);
+    if (id === 'H77') return edaSay77(t);
+    if (id === 'H78') return edaSay78(t, text);
+    if (id === 'H79') return edaSay79(t);
+    return edaSay80(t);
+  }
+
+  // 路名縮寫統一（Rd. → road、St. → street），大小寫與多餘空白一併處理
+  function edaRouteAbbrev(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/[‘’]/g, "'")
+      .replace(/\bst\b\.?/g, 'street')
+      .replace(/\brd\b\.?/g, 'road')
+      .replace(/\bave\b\.?/g, 'avenue')
+      .replace(/\bln\b\.?/g, 'lane')
+      .replace(/\bblvd\b\.?/g, 'boulevard')
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  // H46～H55 分段語意判定：①沿路直走 ②在第二條路轉向 ③在第三條路轉向
+  // 三個步驟自由交叉組合；路名順序、方向與步驟必須一致，且不得有多餘或錯誤指示。
+  function edaRouteVerdict(q, text) {
+    var id = String(q && q.id || '');
+    var n = parseInt(id.slice(1), 10);
+    if (id.charAt(0) !== 'H' || isNaN(n) || n < 46 || n > 55) return null;
+    var route = typeof ROUTES !== 'undefined' ? ROUTES[id] : null;
+    var steps = typeof ROUTE_STEPS !== 'undefined' ? (ROUTE_STEPS[id] || []) : [];
+    if (!route || !steps.length) return false;
+    var roads = String(route.roads || '').split('→')
+      .map(function (x) { return x.trim().toLowerCase(); })
+      .filter(Boolean);
+    var lower = edaRouteAbbrev(text);
+    if (!lower || roads.length < 2) return false;
+
+    // 1) 拒絕「不要轉彎／別走」這類錯誤指示
+    if (/\b(?:do\s+not|don['’]t|never|no)\s+(?:turn|take|make|go|walk|head|continue|get|follow|use)\b/.test(lower)) return false;
+    if (/\b(?:not|n['’]t)\s+(?:turn|take|make|walk|head|continue)\b/.test(lower)) return false;
+
+    // 2) 三條路名必須全部出現，且依路線順序（同時保證方向與道路對應）
+    var at = roads.map(function (r) { return lower.indexOf(r); });
+    if (at.some(function (p) { return p < 0; })) return false;
+    if (!at.every(function (p, i) { return i === 0 || p > at[i - 1]; })) return false;
+
+    // 3) 第一步：沿起點路前進（walk/go/head/continue + along/on/straight/down…）
+    var move = /\b(?:walk|go|head|continue|move|follow|make\s+your\s+way|start)\b/g;
+    var m = null, started = false;
+    while ((m = move.exec(lower))) {
+      if (m.index > at[0]) break;
+      var seg = lower.slice(m.index, at[0] + roads[0].length);
+      if (/\b(?:along|straight|on|down|past|through|via|toward|towards|to|for|around|up)\b/.test(seg)) { started = true; break; }
+    }
+    if (!started) return false;
+
+    // 4) 轉彎動詞 + 方向：turn/make/take/go + (a) + left/right…
+    var turns = [];
+    var re = /\b(?:turn|make|take|go|head|get)\s+(?:\w+\s+){0,2}?(left|right)\b/g;
+    var t;
+    while ((t = re.exec(lower))) turns.push(t[1]);
+    if (turns.length !== steps.length) return false;
+    return steps.every(function (x, i) { return turns[i] === x; });
+  }
+
+  const anchor = 'if(acceptedOpenAnswer(q,text))return true;';
+
+  if (EDA_CONTENT.indexOf('function edaSpeechVerdict(') >= 0) return;
+
+  if (EDA_CONTENT.split(anchor).length !== 2) {
+    console.error('H46～H55／H76～H80 判分插入位置不符，未修改');
+    return;
+  }
+
+  const decls = [
+    edaSayText, edaSay76, edaSay77, edaSay78, edaSay79, edaSay80,
+    edaSpeechVerdict, edaRouteAbbrev, edaRouteVerdict
+  ].map(f => f.toString()).join('\n');
+
+  EDA_CONTENT = EDA_CONTENT.replace(
+    anchor,
+    decls + '\n' + anchor +
+    '\nvar edaRV=edaRouteVerdict(q,text);if(edaRV!==null)return edaRV;' +
+    '\nvar edaSV=edaSpeechVerdict(q,text);if(edaSV!==null)return edaSV;'
+  );
+})();
+
 const EDA_VALID=["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E14", "E15", "E16", "E17", "E18", "E19", "E20", "E21", "E22", "E23", "E24", "E25", "E26", "E27", "E28", "E29", "E30", "E31", "E32", "E33", "E34", "E35", "E36", "E37", "E38", "E39", "E40", "E41", "E42", "E43", "E44", "E45", "E46", "E47", "E48", "E49", "E50", "E51", "E52", "E53", "E54", "E55", "E56", "E57", "E58", "E59", "E60", "E61", "E62", "E63", "E64", "E65", "E66", "E67", "E68", "E69", "E70", "E71", "E72", "E73", "E74", "E75", "E76", "E77", "E78", "E79", "E80", "E81", "E82", "E83", "E84", "E85", "E86", "E87", "E88", "E89", "E90", "H01", "H02", "H03", "H04", "H05", "H06", "H07", "H08", "H09", "H10", "H11", "H12", "H13", "H14", "H15", "H16", "H17", "H18", "H19", "H20", "H21", "H22", "H23", "H24", "H25", "H26", "H27", "H28", "H29", "H30", "H31", "H32", "H33", "H34", "H35", "H36", "H37", "H38", "H39", "H40", "H41", "H42", "H43", "H44", "H45", "H46", "H47", "H48", "H49", "H50", "H51", "H52", "H53", "H54", "H55", "H56", "H57", "H58", "H59", "H60", "H61", "H62", "H63", "H64", "H65", "H66", "H67", "H68", "H69", "H70", "H71", "H72", "H73", "H74", "H75", "H76", "H77", "H78", "H79", "H80", "H81", "H82", "H83", "H84", "H85", "H86", "H87", "H88", "H89", "H90", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29", "M30", "M31", "M32", "M33", "M34", "M35", "M36", "M37", "M38", "M39", "M40", "M41", "M42", "M43", "M44", "M45", "M46", "M47", "M48", "M49", "M50", "M51", "M52", "M53", "M54", "M55", "M56", "M57", "M58", "M59", "M60", "M61", "M62", "M63", "M64", "M65", "M66", "M67", "M68", "M69", "M70", "M71", "M72", "M73", "M74", "M75", "M76", "M77", "M78", "M79", "M80", "M81", "M82", "M83", "M84", "M85", "M86", "M87", "M88", "M89", "M90"];
 const EDA_DONE_BY_PLAYER=Object.create(null);
 let edaActiveId=null,edaFrameLoaded=false,edaBrowseMode=false,edaPanel=null,edaFrame=null;
@@ -8891,7 +9085,7 @@ EDA_CONTENT = EDA_CONTENT.replace(
   // 題庫瀏覽用：提供標準答案給老師核對，不影響學生畫面。
   edaPatch(
     "  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
-    "  window.EDA_BROWSE_ANSWERS=function(ids){\n    return (ids||[]).map(function(id){\n      var q=MAP[id];if(!q)return {id:id,answer:''};\n      var opts=getOpts(q),a=getAnswer(q);\n      function fmt(v){if(v&&typeof v==='object')return JSON.stringify(v);var n=Number(v);if(opts.length&&String(v).trim()!==''&&Number.isInteger(n)&&opts[n]!=null)return String(opts[n]);return String(v==null?'':v)}\n      if(Array.isArray(a))a=a.map(fmt).join(' / ');else a=fmt(a);\n      if(Array.isArray(q.accepted_answers)&&q.accepted_answers.length)a+='（也接受：'+q.accepted_answers.join('、')+'）';\n      return {id:id,answer:a};\n    });\n  };\n  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
+    "  window.EDA_BROWSE_ANSWERS=function(ids){\n    return (ids||[]).map(function(id){\n      var q=MAP[id];if(!q)return {id:id,answer:''};\n      var opts=getOpts(q),a=getAnswer(q);\n      function fmt(v){if(v&&typeof v==='object')return JSON.stringify(v);var n=Number(v);if(opts.length&&String(v).trim()!==''&&Number.isInteger(n)&&opts[n]!=null)return String(opts[n]);return String(v==null?'':v)}\n      if(Array.isArray(a))a=a.map(fmt).join(' / ');else a=fmt(a);\n      var edaAcc=(q.accepted_answers||[]).filter(function(x){return String(x)!==String(a)});\n      if(edaAcc.length)a+='（也接受：'+edaAcc.join('、')+'）';\n      return {id:id,answer:a};\n    });\n  };\n  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
     '題庫答案'
   );
 })();
