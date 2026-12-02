@@ -2213,7 +2213,8 @@ body.classroom-guard{overscroll-behavior-y:contain}
   </div>
   <p class="classroom-note">每人一台平板、各自闖關；依個人金幣排名。單機練習模式保持原樣。</p>
   <div id="classroomGroups"></div>
-  <button class="secondary" onclick="classroomBackHome()">返回首頁</button>
+  <button id="classroomBackHomeBtn" class="secondary" onclick="classroomBackHome()">返回首頁</button>
+  <p id="classroomStayNote" class="classroom-note hidden">⚠️ 請勿重新整理或刷新頁面，以免跳出網站，失去與老師的連線。</p>
 </section>
 <section id="setup" class="screen panel hidden">
  <h2>🎮 Player Setup</h2>
@@ -5594,6 +5595,14 @@ function classroomShowLobby(){
   document.body.classList.add('classroom-guard');
   for(const p of ['home','setup','game','results'])document.getElementById(p).classList.add('hidden');
   document.getElementById('classroomLobby').classList.remove('hidden');
+  classroomUpdateStayNote();
+}
+function classroomUpdateStayNote(){
+  const waiting=classroomRole==='student'&&!!classroomRoom;
+  const back=document.getElementById('classroomBackHomeBtn');
+  const note=document.getElementById('classroomStayNote');
+  if(back)back.classList.toggle('hidden',waiting);
+  if(note)note.classList.toggle('hidden',!waiting);
 }
 async function classroomOpenTeacher(){
   classroomCancelEnd();document.getElementById('classroomEndBtn').classList.add('hidden');
@@ -6012,6 +6021,7 @@ async function classroomReconnect(){
    }
    document.getElementById('classroomHeading').textContent='👥 學生加入房間';
    document.getElementById('classroomWaitingButtons').classList.remove('hidden');
+   classroomUpdateStayNote();
    const p=group.players[0];
    chooseCount(1);
    document.getElementById('name0').value=p.name;
@@ -9182,6 +9192,7 @@ EDA_CONTENT = EDA_CONTENT.replace(
 
   // 5) M76～M80：輸入框上方固定顯示句型，錯一次加第一個單字、錯兩次加第二個單字。
   //    H46～H50：錯一次顯示句型，再錯一次顯示該題的轉彎方向。
+  //    M71～M75（改錯題）：答錯一次顯示問句式提示。
   const hintDefs =
     'const edaHintData={' +
     'M76:{mode:"always",pattern:"I + go to + 地點 + by + 交通工具 + every day.",words:["go to school","by bus"]},' +
@@ -9193,14 +9204,19 @@ EDA_CONTENT = EDA_CONTENT.replace(
     'H47:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn right → Turn left"]},' +
     'H48:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]},' +
     'H49:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]},' +
-    'H50:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]}};\n' +
+    'H50:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]},' +
+    'M71:{mode:"after",pattern:"主詞是第三人稱單數，現在式動詞要怎麼變？"},' +
+    'M72:{mode:"after",pattern:"注意時態（yesterday），take 的過去式是什麼？"},' +
+    'M73:{mode:"after",pattern:"between A ___ B，中間要用哪個連接詞？"},' +
+    'M74:{mode:"after",pattern:"在地標轉彎，要用哪一個介係詞？"},' +
+    'M75:{mode:"after",pattern:"搭公車要用哪一個動詞？ride 通常用在哪裡？"}};\n' +
     'function edaHintsHtml(q,s){let cfg=edaHintData[String(q&&q.id)];if(!cfg)return "";' +
     'let tries=Number(s&&s.tries)||0;' +
     'let showPattern=cfg.mode==="always"||tries>=1;' +
     'let level=cfg.mode==="always"?tries:(tries>=2?1:0);' +
     'let lines=[];' +
     'if(showPattern&&cfg.pattern)lines.push(`<b>💡 句型：</b>${esc(cfg.pattern)}`);' +
-    'for(let i=0;i<Math.min(level,cfg.words.length);i++)lines.push(`<b>🔤 單字提示：</b>${esc(cfg.words[i])}`);' +
+    'for(let i=0;i<Math.min(level,(cfg.words||[]).length);i++)lines.push(`<b>🔤 單字提示：</b>${esc(cfg.words[i])}`);' +
     'if(!lines.length)return "";' +
     'return `<div id="edaHintBox" style="background:#fff8dc;border:2px dashed #e0a800;border-radius:12px;padding:10px 14px;margin:10px 0;line-height:1.8">${lines.map(x=>`<div>${x}</div>`).join("")}</div>`;}\n';
 
@@ -9253,6 +9269,38 @@ EDA_CONTENT = EDA_CONTENT.replace(
     '<div class="vocab">${q.usage?`<b>指定：${esc(q.usage)}</b>　`:\'\'}${esc(q.hint||\'\')}</div>',
     '<div class="vocab" style="${q.usage?\'font-size:20px;line-height:1.7;padding:14px;font-weight:700\':\'\'}">${q.usage?`<b>指定：${esc(q.usage)}</b>　`:\'\'}${esc(q.hint||\'\')}</div>',
     '指定用法放大'
+  );
+})();
+
+/* ================================================================
+   2026-12-02：H01～H10 隱藏打亂字母行與 hint 行、
+   M26 題幹下補「郵局在PARK ROAD上。」
+   （只改題幹顯示，不動 q.prompt 資料，字母池不受影響）
+   ================================================================ */
+(function () {
+  function patch(oldText, newText, label) {
+    if (!EDA_CONTENT.includes(oldText)) {
+      console.error('題目內容修改位置不符：' + label);
+      return false;
+    }
+    EDA_CONTENT = EDA_CONTENT.replace(oldText, function () { return newText; });
+    return true;
+  }
+
+  // 1) H01～H10：題幹只顯示冒號前的說明，不顯示第二行打亂字母。
+  patch(
+    'if(edaIsTargetReorder(q))prompt=edaReorderChinese(q);',
+    'if(edaIsTargetReorder(q))prompt=edaReorderChinese(q);\n' +
+      'if(edaIsLetterTask(q)&&q.id[0]==="H")prompt=String(prompt).split("\\n")[0].replace(/[:：]\\s*$/,"");',
+    'H01-H10 題幹隱藏打亂字母'
+  );
+
+  // 2) H01～H10：不顯示題目下的 hint 行；M26：題幹下補「郵局在PARK ROAD上。」。
+  patch(
+    'if(q.usage||q.hint)html+=',
+    'if(q.id==="M26")html+=\'<div class="vocab" style="font-size:20px;font-weight:800">郵局在PARK ROAD上。</div>\';\n' +
+      'if((q.usage||q.hint)&&!(isLetter&&q.id[0]==="H"))html+=',
+    'H01-H10 提示行與 M26 位置說明'
   );
 })();
 
