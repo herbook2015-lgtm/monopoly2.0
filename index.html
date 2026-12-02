@@ -72,6 +72,11 @@ input,select{width:100%;padding:12px;border:1px solid #b8cadc;border-radius:9px;
 .speaking{background:#ffcbdd}
 .chance{background:#ffd4ae}
 .bonus{background:#fae9a0}
+.vocabulary{background:#cfefff}
+.pairing{background:#ffd7e8}
+.verbtense{background:#d7f8e8}
+.cloze{background:#ffe0d0}
+.reading{background:#f3d9ff}
 .city-center{grid-column:2/9;grid-row:2/8;border:3px dashed white;border-radius:16px;background:linear-gradient(145deg,#d6f1db,#a8dbea);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:12px}
 .city-center h2{margin:0}
 .buildings{font-size:clamp(24px,4vw,46px)}
@@ -2297,7 +2302,7 @@ body.classroom-guard{overscroll-behavior-y:contain}
    <p id="questionPlayer"></p>
    <div id="questionAttemptInfo" aria-live="polite"></div>
    <div id="questionRetryFeedback" aria-live="polite"></div>
-   <div class="question-clock">⏳ <span id="secondsLeft">90</span> 秒</div>
+   <div class="question-clock" style="display:none">⏳ <span id="secondsLeft">90</span> 秒</div>
    <div id="questionText" class="question-text"></div>
    <div id="chineseHint" class="hint hidden"></div>
 
@@ -2353,7 +2358,7 @@ body.classroom-guard{overscroll-behavior-y:contain}
     Match the transportation words!
   </p>
 
-<div id="miniGameTimer">⏰ 120s</div>
+<div id="miniGameTimer" style="display:none">⏰ 120s</div>
   <div id="miniGameContent"></div>
 
   <div id="miniGameFeedback"
@@ -2404,18 +2409,21 @@ let selectedIds=[],mixedWords=[],questionPools={},sessionId=0;
 let navScenario=null,navPosition=0,navFacing=0,navStep=0;
 
 const TYPES=[
- "start","transport","cityplace","grammar","direction",
- "chance","transport","speaking","cityplace","grammar",
+ "start","transport","vocabulary","grammar","direction",
+ "chance","vocabulary","speaking","cityplace","verbtense",
  "direction","bonus","transport","cityplace","chance",
- "grammar","direction","speaking","transport","cityplace",
- "grammar","chance","direction","transport","speaking",
- "cityplace","grammar","direction","chance","bonus"
+ "grammar","direction","speaking","vocabulary","cityplace",
+ "pairing","chance","direction","cloze","speaking",
+ "reading","grammar","direction","chance","bonus"
 ];
 const LABELS={
  start:["🏁","START"],transport:["🚌","Transport"],
  cityplace:["🏙️","City"],grammar:["📖","Grammar"],
  direction:["🗺️","Directions"],speaking:["🎤","Speaking"],
- chance:["🎁","Chance"],bonus:["⭐","Bonus"]
+ chance:["🎁","Chance"],bonus:["⭐","Bonus"],
+ vocabulary:["🔤","Vocabulary"],pairing:["🧩","Match"],
+ verbtense:["⏱️","Tenses"],cloze:["📝","Cloze"],
+ reading:["📚","Reading"]
 };
 const POINTS={easy:10,medium:20,hard:30};
 
@@ -3766,13 +3774,13 @@ await sleep(1800);
    const isMini=typeof PARTY_MINI_POSITIONS!=='undefined'&&PARTY_MINI_POSITIONS.includes(player.position);
    if(!eventTile&&!isMini&&!questionActive){
      const tier=readChosenTier();
-     const id=edaPick(tier==='easy'?'E':tier==='medium'?'M':'H');
+     const id=edaPick(tier==='easy'?'E':tier==='medium'?'M':'H',TYPES[player.position]);
      if(id)edaLaunch(id);
    }
  } catch(err) {
    console.error('骰後開題失敗：',err);
    document.getElementById('gameNotice').textContent='⚠️ 題目開啟失敗：'+err.message;
-   try{const tier=readChosenTier();const id=edaPick(tier==='easy'?'E':tier==='medium'?'M':'H');if(id)edaLaunch(id)}catch(e){alert('題目程式發生錯誤：'+e.message)}
+   try{const tier=readChosenTier();const id=edaPick(tier==='easy'?'E':tier==='medium'?'M':'H',TYPES[player.position]);if(id)edaLaunch(id)}catch(e){alert('題目程式發生錯誤：'+e.message)}
  }
 }
 
@@ -4052,18 +4060,11 @@ function navigationMove(action){
  }
 }
 
-/* 90 秒倒數 */
+/* 每題倒數已關閉（2026-12-02）：只保留老師「全班同步開始」的 10 分鐘倒數。
+   保留函式與顯示元素，讓所有原本呼叫／寫入的地方不必修改。 */
 function startQuestionTimer(){
  clearInterval(questionTimer);
- questionTimer=setInterval(()=>{
-  if(!questionActive||gameEnded){
-   clearInterval(questionTimer);return;
-  }
-  questionSeconds--;
-  document.getElementById("secondsLeft").textContent=
-   Math.max(0,questionSeconds);
-  if(questionSeconds<=0)finishQuestion(false,true);
- },1000);
+ questionTimer=null;
 }
 
 /* 判分與結果畫面 */
@@ -7011,14 +7012,13 @@ startGame = function() {
 };
 
 /* ============================================================
-   English City Adventure — 十種完整小遊戲 / 特殊格完整分流
-   所有小遊戲 120 秒；只限正式遊戲得分；機會格完全獨立
+   English City Adventure — 三種小遊戲 / 特殊格完整分流
+   小遊戲不設倒數（2026-12-02 關閉）；只限正式遊戲得分；機會格完全獨立
    ============================================================ */
-const PARTY_MINI_POSITIONS = [2,4,6,9,13,18,20,22,23,25];
+/* 小遊戲格由 10 格減為 3 格，其餘 7 格改成單字／配對／動詞時態／克漏字／素養閱讀格。 */
+const PARTY_MINI_POSITIONS = [4,13,22];
 const PARTY_MINI_NAMES = [
-  'Transportation Match','City Memory','Sentence Builder',
-  'Direction Challenge','Word Sorting','Past Tense Challenge',
-  'Maze Chase','Whack-a-Mole','Balloon Pop','Speed Quiz'
+  'Transportation Match','City Memory','Sentence Builder'
 ];
 const PARTY_MINI_REWARD = 30;
 let partyMiniState = null;
@@ -7171,8 +7171,8 @@ function partyMiniStart(index, official=true){
   const serial=++partyMiniSerial;
   const st={timer:null,finished:false,official,playerIndex,serial,root,feedback,clock,remaining:120,errors:0};
   partyMiniState=st;
-  screen.querySelector('h2').textContent='🎮 MINI GAME · '+(index+1)+'/10';
-  instruction.textContent=PARTY_MINI_NAMES[index]+' · 2 minutes · 🪙 +30 Coins';
+  screen.querySelector('h2').textContent='🎮 MINI GAME · '+(index+1)+'/'+PARTY_MINI_POSITIONS.length;
+  instruction.textContent=PARTY_MINI_NAMES[index]+' · 🪙 +30 Coins';
   showOverlay();
   const active=()=>partyMiniState===st && st.serial===partyMiniSerial && !st.finished && !gameEnded;
   const say=(msg,bad=false)=>{
@@ -7216,8 +7216,8 @@ function partyMiniStart(index, official=true){
     clock.textContent='⏰ '+Math.floor(st.remaining/60)+':'+String(st.remaining%60).padStart(2,'0');
     if(st.remaining===0)end(false);
   }
-  clock.textContent='⏰ 2:00';
-  st.timer=setInterval(tick,1000);
+  /* 小遊戲倒數已關閉（2026-12-02）：不設倒數計時器，學生玩完才會 +30 Coins 並進入下一題。 */
+  clock.textContent='';
   const title=(heading,desc)=>{
     root.append(partyMiniElement('h3',heading));
     root.append(partyMiniElement('p',desc,'mini-instruction'));
@@ -8526,6 +8526,8 @@ EDA_CONTENT = EDA_CONTENT.replace(
   question.prompt =
     'Yesterday, Emma missed the school bus. Her father had to take her to school, so he ______ her there in his car.';
   question.answer = 'drove';
+  // 2026-12-02：drove / took / brought 三個同義過去式都判對（took、brought 放進 accepted_answers）。
+  question.accepted_answers = ['took', 'brought'];
   question.note =
     'Yesterday 表示過去時間，drive 的過去式是 drove。';
 
@@ -8739,11 +8741,30 @@ const EDA_DONE_BY_PLAYER=Object.create(null);
 let edaActiveId=null,edaFrameLoaded=false,edaBrowseMode=false,edaPanel=null,edaFrame=null;
 function edaPlayerId(){return (typeof classroomRole!=='undefined'&&classroomRole==='student'&&typeof classroomUid!=='undefined'&&classroomUid)?classroomUid:String(currentPlayer)}
 function edaGroupKey(id){let n=parseInt(id.slice(1));if(id[0]==='H'){for(let [a,b] of [[61,65],[66,70],[71,75],[81,83],[84,86],[87,90]])if(n>=a&&n<=b)return 'H'+a;}return id}
-function edaPick(tier){
+/* 棋盤格綁定題型（2026-12-02）：落到哪種格子，就出哪一類定案題。
+   該難度沒有對應題型時（例如中級沒有克漏字），退回該難度其餘未出過的題目。 */
+const EDA_TILE_TYPES={
+ speaking:['英文朗讀錄音','中翻英口說','中文翻英文口說交通翻譯'],
+ grammar:['英文對話選擇','介系詞文法選擇','文法選擇','找出錯誤並改正'],
+ direction:['地點與指路介系詞選擇','九宮格地圖指路填空','16地點地圖完整英文打字指路','16地點地圖英文口說指路'],
+ transport:['中文提示英文句子重組','交通工具句型改寫','中翻英完整打字'],
+ cityplace:['圖片單字選擇','看圖位置片語填空','依底線部分還原英文問句'],
+ vocabulary:['看圖字母重組','看圖完整拼字','無圖片字母重組','英文單字方塊重組（無中文）'],
+ pairing:['英中互動配對'],
+ verbtense:['動詞時態填空','兩空動詞時態填空（無動詞提示）'],
+ cloze:['五題同篇四選一克漏字'],
+ reading:['素養閱讀測驗（同篇一格）']
+};
+function edaPick(tier,tileType){
  let key=edaPlayerId();let done=EDA_DONE_BY_PLAYER[key]||(EDA_DONE_BY_PLAYER[key]=new Set());
  let pool=EDA_VALID.filter(id=>id[0]===tier&&!done.has(edaGroupKey(id)));
  // Count each paragraph once, since one paragraph requires all sub-questions to be answered together.
  pool=pool.filter(id=>edaGroupKey(id)===id||id[0]!=='H'||!([61,66,71,81,84,87].some(n=>parseInt(id.slice(1))>=n&&parseInt(id.slice(1))<=({61:65,66:70,71:75,81:83,84:86,87:90}[n]))));
+ if(tileType&&EDA_TILE_TYPES[tileType]){
+   const allowed=EDA_TILE_TYPES[tileType];
+   const matched=pool.filter(id=>allowed.indexOf(window.EDA_TYPE_LOOKUP[id])>=0);
+   if(matched.length)pool=matched;
+ }
  if(!pool.length){pool=EDA_VALID.filter(id=>id[0]===tier&&edaGroupKey(id)===id)}
  if(!pool.length)return null;
  let last=(window.edaLastTypeByPlayer||{})[key]||'';
@@ -8870,7 +8891,7 @@ EDA_CONTENT = EDA_CONTENT.replace(
   // 題庫瀏覽用：提供標準答案給老師核對，不影響學生畫面。
   edaPatch(
     "  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
-    "  window.EDA_BROWSE_ANSWERS=function(ids){\n    return (ids||[]).map(function(id){\n      var q=MAP[id];if(!q)return {id:id,answer:''};\n      var opts=getOpts(q),a=getAnswer(q);\n      function fmt(v){if(v&&typeof v==='object')return JSON.stringify(v);var n=Number(v);if(opts.length&&String(v).trim()!==''&&Number.isInteger(n)&&opts[n]!=null)return String(opts[n]);return String(v==null?'':v)}\n      if(Array.isArray(a))a=a.map(fmt).join(' / ');else a=fmt(a);\n      return {id:id,answer:a};\n    });\n  };\n  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
+    "  window.EDA_BROWSE_ANSWERS=function(ids){\n    return (ids||[]).map(function(id){\n      var q=MAP[id];if(!q)return {id:id,answer:''};\n      var opts=getOpts(q),a=getAnswer(q);\n      function fmt(v){if(v&&typeof v==='object')return JSON.stringify(v);var n=Number(v);if(opts.length&&String(v).trim()!==''&&Number.isInteger(n)&&opts[n]!=null)return String(opts[n]);return String(v==null?'':v)}\n      if(Array.isArray(a))a=a.map(fmt).join(' / ');else a=fmt(a);\n      if(Array.isArray(q.accepted_answers)&&q.accepted_answers.length)a+='（也接受：'+q.accepted_answers.join('、')+'）';\n      return {id:id,answer:a};\n    });\n  };\n  window.EDA_OPEN_APPROVED=function(id){\n    if(!MAP[id]||!hasFinal(MAP[id]))return false;",
     '題庫答案'
   );
 })();
@@ -9038,6 +9059,36 @@ EDA_CONTENT = EDA_CONTENT.replace(
     '<div class="vocab">${q.usage?`<b>指定：${esc(q.usage)}</b>　`:\'\'}${esc(q.hint||\'\')}</div>',
     '<div class="vocab" style="${q.usage?\'font-size:20px;line-height:1.7;padding:14px;font-weight:700\':\'\'}">${q.usage?`<b>指定：${esc(q.usage)}</b>　`:\'\'}${esc(q.hint||\'\')}</div>',
     '指定用法放大'
+  );
+})();
+
+/* ================================================================
+   2026-12-02：句子重組（H11～H20、E41～E50、M86～M90 共用同一畫面）
+   上方「你的句子」已選字詞改成可點擊方塊，點一下即撤回，
+   不必每次按「清除排列」全部重來。
+   ================================================================ */
+(function () {
+  function patch(oldText, newText, label) {
+    if (!EDA_CONTENT.includes(oldText)) {
+      console.error('題目內容修改位置不符：' + label);
+      return false;
+    }
+    EDA_CONTENT = EDA_CONTENT.replace(oldText, function () { return newText; });
+    return true;
+  }
+
+  // 1) 已選字詞由純文字改成可點擊方塊，說明文字同步補上撤回提示。
+  patch(
+    '<div class="help">依序點選字詞，組成正確答案。</div><div id="tileChosen" class="paper">${tilesOrder.map(i=>esc(tiles[i])).join(\' \')||\'請點選下方字詞\'}</div>',
+    '<div class="help">依序點選字詞，組成正確答案；點上方已選的字詞可撤回。</div><div id="tileChosen" class="paper">${tilesOrder.length?tilesOrder.map((i,pos)=>`<button type="button" class="tile chosen" onclick="tileRemove(${pos})" title="點一下撤回">${esc(tiles[i])}</button>`).join(\'\'):\'請點選下方字詞\'}</div>',
+    '句子重組已選方塊可撤回'
+  );
+
+  // 2) 撤回函式：把指定位置的字詞放回下方字詞區。
+  patch(
+    'function tileClick(i){if(done||tilesOrder.includes(i))return;tilesOrder.push(i);render()}',
+    'function tileClick(i){if(done||tilesOrder.includes(i))return;tilesOrder.push(i);render()}\nfunction tileRemove(pos){if(done)return;tilesOrder.splice(pos,1);render()}',
+    '句子重組撤回函式'
   );
 })();
 
@@ -9250,7 +9301,7 @@ function edaOpenFinalQuestionForTile(position) {
     ? classroomAssignedTier()
     : readChosenTier();
   const tier = EDA_FINAL_ROUTER_LEVELS[level] || 'H';
-  const id = edaPick(tier);
+  const id = edaPick(tier, TYPES[position]);
   if (!id || !EDA_VALID.includes(id) || typeof window.EDA_TYPE_LOOKUP[id] !== 'string') {
     throw new Error('找不到此難度的定案題目：' + tier);
   }
