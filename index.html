@@ -9214,6 +9214,11 @@ EDA_CONTENT = EDA_CONTENT.replace(
     'H48:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]},' +
     'H49:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]},' +
     'H50:{mode:"after",pattern:"Walk along [路名]. Turn left/right at [街名].",words:["Turn left → Turn right"]},' +
+    'M66:{mode:"always",pattern:"Go straight on + 路名 + and turn + 方向 + onto + 路名. The bank + is + on your + 方向.",words:["Park Road, then First Street","turn right","on your left"]},' +
+    'M67:{mode:"always",pattern:"Walk along + 路名. The movie theater + is + on your + 方向.",words:["Park Road","on your left"]},' +
+    'M68:{mode:"always",pattern:"Go straight on + 路名 + and turn + 方向 + onto + 路名 + and turn + 方向 + onto + 路名. The library + is + on your + 方向.",words:["Park Road → First Street → Station Road","turn right","on your left"]},' +
+    'M69:{mode:"always",pattern:"Go straight on + 路名 + and turn + 方向 + onto + 路名 + and turn + 方向 + onto + 路名. The police station + is + on your + 方向.",words:["Station Road → Second Street → Park Road","turn right, then turn left","on your right"]},' +
+    'M70:{mode:"always",pattern:"Go straight on + 路名 + and turn + 方向 + onto + 路名 + and turn + 方向 + onto + 路名. The hospital + is + on your + 方向.",words:["Park Road → Second Street → Station Road","turn left, then turn right","on your left"]},' +
     'M71:{mode:"after",pattern:"主詞是第三人稱單數，現在式動詞要怎麼變？"},' +
     'M72:{mode:"after",pattern:"注意時態（yesterday），take 的過去式是什麼？"},' +
     'M73:{mode:"after",pattern:"between A ___ B，中間要用哪個連接詞？"},' +
@@ -9311,6 +9316,154 @@ EDA_CONTENT = EDA_CONTENT.replace(
       'if((q.usage||q.hint)&&!(isLetter&&q.id[0]==="H"))html+=',
     'H01-H10 提示行與 M26 位置說明'
   );
+})();
+
+/* ================================================================
+   2026-12-02：M66～M70 九宮格地圖指路
+   1) 補上標準答案：answer 改為陣列，把所有可能的答法列成句子。
+   2) 句型提示沿用 M76～M80 的做法（edaHintData：題目一出現
+      就顯示 💡 句型，答錯一次再多顯示一列 🔤 單字提示）。
+   3) 判分放寬為語意式：骨架空格字（含同義詞）、目的地、
+      左右位置與題目一致即算對；逐字相同的标准答案也照樣過。
+   ================================================================ */
+(function () {
+  function patch(oldText, newText, label) {
+    if (!EDA_CONTENT.includes(oldText)) {
+      console.error('題目內容修改位置不符：' + label);
+      return false;
+    }
+    EDA_CONTENT = EDA_CONTENT.replace(oldText, function () { return newText; });
+    return true;
+  }
+
+  const gridAnswers = {
+    M66: [
+      "Go straight along Park Road for two blocks. Turn right onto First Street and go straight for two blocks. The bank is on your left.",
+      "Walk along Park Road past the restaurant and the post office. At the corner of Park Road and First Street, turn right. Keep walking until you see the bank on your left.",
+      "Walk to the corner and turn right onto Second Street. Go straight for one block and turn left onto Station Road. Walk along Station Road, then turn right onto First Street. The bank will be on your left.",
+      "Turn right onto Second Street and go straight past the hospital. At Sunny Road, turn left and walk along the street for two blocks. The bank is on the corner of Sunny Road and First Street, on your left.",
+      "Go straight along Park Road and turn right at First Street. The bank will be on your left.",
+      "Continue along Park Road, turn right onto First Street, and the bank is on your left.",
+      "Go straight along Park Road and turn right at First Street. The bank is across from the library, on your left."
+    ],
+    M67: [
+      "Walk along Park Road. The movie theater is on your left.",
+      "Go along Park Road for two blocks. The movie theater is on your left.",
+      "Walk down Park Road. The movie theater will be on your left.",
+      "Keep going along Park Road. The movie theater is on the left.",
+      "Walk along Park Road to First Street. The movie theater is on the corner of Park Road and First Street, on your left."
+    ],
+    M68: [
+      "Go straight along Park Road. Turn right at First Street. Turn right at Station Road. The library is on your left.",
+      "Keep going along Park Road, turn right onto First Street, then turn right at Station Road. The library will be on your left.",
+      "Go straight along Park Road for two blocks. Turn right at First Street and turn right at Station Road. The library is on the left.",
+      "Walk straight along Park Road, then turn right onto First Street and turn right onto Station Road. The library is on your left.",
+      "Go straight along Park Road, turn right at First Street, turn right at Station Road. The library is on the corner of Station Road and First Street, on your left."
+    ],
+    M69: [
+      "Go straight along Station Road. Turn right at Second Street. Turn left at Park Road. The police station is on your right.",
+      "Keep going along Station Road and turn right onto Second Street. Turn left at Park Road. The police station will be on your right.",
+      "Go straight along Station Road for two blocks. Turn right at Second Street, then turn left at Park Road. The police station is on the right.",
+      "Walk straight along Station Road, turn right onto Second Street, then turn left onto Park Road. The police station is on your right."
+    ],
+    M70: [
+      "Go straight along Park Road. Turn left at Second Street. Turn right at Station Road. The hospital is on your left.",
+      "Walk straight along Park Road, turn left onto Second Street, then turn right at Station Road. The hospital will be on your left.",
+      "Keep going along Park Road, turn left at Second Street and turn right at Station Road. The hospital is on the left.",
+      "Go straight along Park Road for two blocks. Turn left onto Second Street and turn right at Station Road. The hospital is on your left.",
+      "Go straight along Park Road, turn left at Second Street, turn right at Station Road. The hospital is on the corner of Station Road and Second Street, on your left."
+    ]
+  };
+
+  // 1) 把所有可能答案寫進題目資料的 answer（陣列）。
+  Object.keys(gridAnswers).forEach(function (id) {
+    const key = '{"id":"' + id + '"';
+    const i = EDA_CONTENT.indexOf(key);
+    if (i < 0) { console.error('M66-M70 答案寫入失敗：找不到 ' + id); return; }
+    let depth = 0, inStr = false, escCh = false, j = i;
+    for (; j < EDA_CONTENT.length; j++) {
+      const c = EDA_CONTENT.charAt(j);
+      if (inStr) {
+        if (escCh) escCh = false;
+        else if (c === '\\') escCh = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') inStr = true;
+      else if (c === '{') depth++;
+      else if (c === '}') { depth--; if (depth === 0) { j++; break; } }
+    }
+    try {
+      const q = JSON.parse(EDA_CONTENT.slice(i, j));
+      q.answer = gridAnswers[id];
+      EDA_CONTENT = EDA_CONTENT.slice(0, i) + JSON.stringify(q) + EDA_CONTENT.slice(j);
+    } catch (e) { console.error(id + ' 答案寫入失敗', e); }
+  });
+
+  // 2) 三次未答對：把所有可能答案分行顯示。
+  patch(
+    'if(s.tries&&s.complete&&!s.correct)html+=`<p class="feedback warn">三次未答對，正確答案：${esc(getAnswer(q))}</p>`;',
+    'if(s.tries&&s.complete&&!s.correct){var __ans=getAnswer(q);html+=`<p class="feedback warn">三次未答對，正確答案：<br>${(Array.isArray(__ans)?__ans:[__ans]).map(esc).join("<br>")}</p>`;}',
+    '三次未答對顯示所有可能答案'
+  );
+
+  // 3) M66～M70 語意判分，插在 matches 開頭的空值檢查之後。
+  function edaGridVerdict(q, text) {
+    var id = String(q && q.id || "");
+    if (id.charAt(0) !== "M") return false;
+    var n = parseInt(id.slice(1), 10);
+    if (isNaN(n) || n < 66 || n > 70) return false;
+    var d = info(q) || {};
+    var blanks = d.answers || [];
+    var skel = String(d.prompt || "");
+    var low = norm(text);
+    if (!low) return false;
+    // a) 目的地必須提到
+    var goal = String(d.goal || "").toLowerCase();
+    if (goal) {
+      var goalAlt = goal.replace("theater", "theatre");
+      if (low.indexOf(goal) < 0 && low.indexOf(goalAlt) < 0) return false;
+    }
+    // b) 題目骨架若有轉彎，答案要有「動作＋方向」的指示
+    if (/turn/i.test(skel) &&
+        !/\b(?:turns?|turning|takes?|taking|makes?|making|made|go(?:es)?|going|head(?:ing)?|walk(?:ing)?)\b[^.!?]{0,20}\b(?:left|right)\b/.test(low)) return false;
+    // c) 每個空格答案都要出現（含同義說法）
+    var groups = {
+      straight: ["straight", "keep going", "keep walking", "continue", "go ahead", "go on", "carry on"],
+      along: ["along", "down"],
+      left: ["left"],
+      right: ["right"]
+    };
+    for (var i = 0; i < blanks.length; i++) {
+      var w = String(blanks[i] || "").toLowerCase();
+      if (!w) continue;
+      var alts = groups[w] || [w];
+      if (!alts.some(function (a) { return low.indexOf(a) >= 0; })) return false;
+    }
+    // d) 最後一格是左右位置，必須與題目指定的方向一致
+    var pos = String(blanks[blanks.length - 1] || "").toLowerCase();
+    if (pos === "left" || pos === "right") {
+      var posOk = ["on your ", "on the ", "to your ", "to the ", "at your ", "at the "]
+        .some(function (p) { return low.indexOf(p + pos) >= 0; }) ||
+        low.indexOf(pos + " side") >= 0 ||
+        low.indexOf(pos + "-hand") >= 0 ||
+        low.indexOf(pos + " hand") >= 0;
+      if (!posOk) return false;
+    }
+    return true;
+  }
+
+  const gridMatchesHead = 'function matches(q,text){if(edaMIs(q))return edaMCheck(q,text);let answer=getAnswer(q),candidate=norm(text);if(!candidate)return false;';
+  if (!EDA_CONTENT.includes('function edaGridVerdict(')) {
+    if (!EDA_CONTENT.includes(gridMatchesHead)) {
+      console.error('M66-M70 判分位置不符');
+    } else {
+      EDA_CONTENT = EDA_CONTENT.replace(
+        gridMatchesHead,
+        edaGridVerdict.toString() + '\n' + gridMatchesHead + 'if(edaGridVerdict(q,text))return true;'
+      );
+    }
+  }
 })();
 
 /* ================================================================
