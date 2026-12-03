@@ -2240,6 +2240,7 @@ body.classroom-guard{overscroll-behavior-y:contain}
     <h3>學生個別難度設定</h3><p>學生先選難度，老師可在開始前調整；按 START 後鎖定。</p>
     <div id="teacherTierRows"></div><p id="teacherTierCounts" aria-live="polite"></p>
    </section>
+   <label id="classroomLiveRankRow" style="display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.45;margin:6px 0 10px;text-align:left"><input type="checkbox" id="classroomLiveRankToggle" style="width:auto;margin:3px 0 0" /> <span>學生平板顯示「即時全班排名／TOP3」<br><small style="color:#5b6b80">開啟後老師平板每 5 秒同步一次全班名次（一場約多 3,000～4,000 次 Firebase 讀取）；關閉時學生只看得到自己的金幣。兩種模式結束後都會顯示完整最終排名與頒獎。每場開始前都可自行決定開或關。</small></span></label>
    <button id="classroomStartBtn" onclick="classroomStartAll()">▶ 全班同步開始（10 分鐘）</button>
     <button id="classroomEndBtn" class="hidden" style="background:#b92e32;color:white;margin:8px" onclick="classroomAskEnd()">⏹ 提前結束全班遊戲／公布排名</button>
     <div id="classroomEndConfirm" class="hidden" style="padding:16px;background:#fff0e9;border:2px solid #c84e40;border-radius:14px;margin:12px 0"><strong>確定要結束全班競賽嗎？</strong><p>所有學生將停止答題，依資料庫已成功同步的金幣結算個人排名，並顯示前五名頒獎與三難度達標名單。尚未完成或尚未同步的答題不計分。此操作無法復原。</p><button style="background:#b92e32;color:white" id="classroomConfirmEndBtn" onclick="classroomEndAll()">確定結束並公布排名</button> <button class="secondary" onclick="classroomCancelEnd()">取消，繼續遊戲</button></div>
@@ -5516,6 +5517,7 @@ let classroomPreviousTeamRows = null;
 let classroomPendingRaceMessage = '';
 let classroomRaceHideTimer = null;
 let classroomLastBoardPosition = -1;
+let classroomLiveBoardAt = 0;
 let classroomSaveWriteChain=Promise.resolve();
 let classroomRestoring=false;
 let teacherTierDraft=new Map();
@@ -5595,29 +5597,47 @@ function classroomShowPendingRace(){
 function classroomRefreshRaceStats(){
  const bar=document.getElementById('classroomRaceStats'), top=document.getElementById('classroomLiveTop3');
  if(classroomRole!=='student'||!classroomActuallyPlaying||gameEnded||classroomRoomData?.status!=='playing'){bar.classList.add('hidden');top.classList.add('hidden');return;}
- const individuals=classroomPersonalRows();
- const myRank=individuals.findIndex(p=>p.ownerUid===classroomUid);
- if(myRank<0){bar.classList.add('hidden');top.classList.add('hidden');return;}
- const mine=individuals[myRank];
- const ahead=myRank>0?Math.max(0,Number(individuals[myRank-1].coins||0)-Number(mine.coins||0)):0;
- document.getElementById('classroomRaceStatsText').textContent=`🏆 個人 ${myRank+1}/${individuals.length} 名 ｜ ${mine.coins} Coins`+(ahead?` ｜ 距上一名差 ${ahead} Coins`:'');
+ const mine=players&&players[0]?players[0]:null;
+ const myCoins=Number(mine?.coins)||0;
+ // 即時排名改讀老師每 5 秒寫入房間文件的快照，學生不再各自監聽全班名單。
+ const board=classroomRoomData?.studentLiveRank?classroomRoomData.liveBoard:null;
+ const list=Array.isArray(board?.list)?board.list:[];
+ const myRank=list.findIndex(row=>row&&row.u===classroomUid);
+ if(myRank<0){
+  document.getElementById('classroomRaceStatsText').textContent='💰 我的金幣 '+myCoins+(classroomRoomData?.studentLiveRank?'｜等待全班同步…':'｜即時全班排名未開啟');
+  bar.classList.remove('hidden');
+  top.classList.add('hidden');
+  classroomPreviousTeamRank=null;classroomPreviousTeamRows=null;classroomPendingRaceMessage='';
+  return;
+ }
+ const myCoinsNow=Number(list[myRank].c)||0;
+ const ahead=myRank>0?Math.max(0,(Number(list[myRank-1].c)||0)-myCoinsNow):0;
+ document.getElementById('classroomRaceStatsText').textContent=`🏆 個人 ${myRank+1}/${list.length} 名 ｜ ${myCoinsNow} Coins`+(ahead?` ｜ 距上一名差 ${ahead} Coins`:'');
  bar.classList.remove('hidden');
  top.replaceChildren();const label=document.createElement('strong');label.textContent='TOP 3';top.append(label);
- individuals.slice(0,3).forEach((p,i)=>{const el=document.createElement('span');el.className='live-top-entry';el.textContent=['🥇','🥈','🥉'][i]+' '+p.name+' · '+p.coins;el.title=p.name+' — '+p.coins+' Coins';top.append(el);});top.classList.remove('hidden');
+ list.slice(0,3).forEach((row,i)=>{const el=document.createElement('span');el.className='live-top-entry';el.textContent=['🥇','🥈','🥉'][i]+' '+row.n+' · '+row.c;el.title=row.n+' — '+row.c+' Coins';top.append(el);});top.classList.remove('hidden');
  const prev=classroomPreviousTeamRows;
  if(prev){
   const oldMine=prev.find(t=>t.id===classroomUid);
   if(oldMine){
    const lost=[],passed=[];
-   for(const p of individuals){if(p.ownerUid===classroomUid)continue;const old=prev.find(o=>o.id===p.ownerUid);if(!old)continue;
-    if(Number(oldMine.coins||0)>=Number(old.coins||0)&&Number(mine.coins)<Number(p.coins))lost.push(p.name);
-    if(Number(oldMine.coins||0)<=Number(old.coins||0)&&Number(mine.coins)>Number(p.coins))passed.push(p.name);
+   for(const row of list){if(row.u===classroomUid)continue;const old=prev.find(o=>o.id===row.u);if(!old)continue;const coins=Number(row.c)||0;
+    if(Number(oldMine.coins||0)>=Number(old.coins||0)&&myCoinsNow<coins)lost.push(row.n);
+    if(Number(oldMine.coins||0)<=Number(old.coins||0)&&myCoinsNow>coins)passed.push(row.n);
    }
    if(lost.length||passed.length){classroomPendingRaceMessage=[lost.length?'⚠️ '+lost.join('、')+' 超越你了！':'',passed.length?'🎉 你超越了 '+passed.join('、')+'！':'','目前第 '+(myRank+1)+' 名'].filter(Boolean).join(' ');classroomShowPendingRace();}
   }
  }
  classroomPreviousTeamRank=myRank;
- classroomPreviousTeamRows=individuals.map(p=>({id:p.ownerUid,coins:Number(p.coins||0)}));
+ classroomPreviousTeamRows=list.map(row=>({id:row.u,coins:Number(row.c)||0}));
+}
+function classroomPublishLiveBoard(force){
+ if(classroomRole!=='teacher'||!classroomRoom||classroomRoomData?.status!=='playing'||!classroomRoomData?.studentLiveRank)return;
+ const now=Date.now();
+ if(!force&&now-(classroomLiveBoardAt||0)<5000)return;
+ classroomLiveBoardAt=now;
+ const list=classroomPersonalRows().map(p=>({u:p.ownerUid,n:String(p.name),c:Number(p.coins||0)}));
+ classroomDb.collection('classrooms').doc(classroomRoom).update({liveBoard:{t:now,list}}).catch(err=>console.warn('即時排名同步失敗',err));
 }
 
 
@@ -5675,6 +5695,7 @@ function classroomUpdateStayNote(){
 async function classroomOpenTeacher(){
   classroomCancelEnd();document.getElementById('classroomEndBtn').classList.add('hidden');
   classroomRole='teacher';teacherTierDraft.clear();classroomGroups=[];classroomRoomData=null;document.getElementById('classroomStartBtn').disabled=false;classroomShowLobby();classroomRenderTeacherTiers();
+  const liveToggle=document.getElementById('classroomLiveRankToggle');if(liveToggle){liveToggle.checked=false;liveToggle.disabled=false;}
   document.getElementById('classroomHeading').textContent='👩‍🏫 老師控制台';
   document.getElementById('classroomStudentForm').classList.add('hidden');
   document.getElementById('classroomTeacherButtons').classList.add('hidden');
@@ -5787,6 +5808,8 @@ function classroomUpdateEndControls(){
  btn.classList.toggle('hidden',!canEnd);
  if(!canEnd)classroomCancelEnd();
  if(classroomRole==='teacher'&&classroomRoomData?.status==='finished')document.getElementById('classroomStartBtn').disabled=true;
+ const liveToggle=document.getElementById('classroomLiveRankToggle');
+ if(liveToggle)liveToggle.disabled=classroomRole!=='teacher'||classroomRoomData?.status!=='waiting';
  const awardBtn=document.getElementById('classroomAwardBtn');
  if(awardBtn)awardBtn.classList.toggle('hidden',classroomRole!=='teacher'||classroomRoomData?.status!=='finished');
 }
@@ -5861,9 +5884,41 @@ function classroomApplyFinished(){
  const room=classroomRoom;
  classroomDb.collection('classrooms').doc(room).collection('groups').get({source:'server'}).then(snap=>{
   if(classroomRoom!==room||classroomRoomData?.status!=='finished')return;
-  classroomGroups=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
+  const nextGroups=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
+  if(nextGroups.length)classroomGroups=nextGroups;
   classroomRenderCommittedResult();
+  // 學生端若關閉即時排名，頒獎要等這筆最終名單回來才能顯示。
+  awardCeremonyShow();
  }).catch(err=>{console.error('最終成績確認失敗',err);if(classroomRoom===room&&classroomRole==='teacher')classroomText('⚠️ 已結束遊戲，最終成績仍待伺服器確認，請檢查網路。');});
+}
+function classroomGroupsLiveEnabled(){
+  if(classroomRole==='teacher')return true;
+  if(!classroomRoomData)return true;
+  // 學生在等待大廳會監聽「已加入幾人」；遊戲開始後就停止監聽，改讀老師每 5 秒的名次快照。
+  return classroomRoomData.status==='waiting';
+}
+function classroomOnGroupsSnapshot(snap){
+  classroomGroups=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
+  classroomRenderTeacherTiers();
+  classroomRenderRanks();
+  if(classroomRoomData?.status==='finished'){classroomRenderCommittedResult();return;}
+  if(classroomRole==='teacher')classroomPublishLiveBoard();
+  if(classroomRole==='student'&&classroomActuallyPlaying){
+    updateBoard();
+    classroomUpdateScoreboardOriginal();
+    classroomRefreshRaceStats();
+  }
+  if(classroomRoomData?.status==='waiting')classroomText((classroomRole==='student'?'✅ 已加入房間 ':'🏫 房間 ')+classroomRoom+'｜等待老師開始｜已加入 '+classroomGroups.length+' 人');
+}
+function classroomSyncGroupsSubscription(){
+  if(!classroomDb||!classroomRoom)return;
+  const want=classroomGroupsLiveEnabled();
+  if(want&&!classroomUnsubscribeGroups){
+    classroomUnsubscribeGroups=classroomDb.collection('classrooms').doc(classroomRoom).collection('groups').onSnapshot(classroomOnGroupsSnapshot,classroomFailure);
+  }else if(!want&&classroomUnsubscribeGroups){
+    classroomUnsubscribeGroups();
+    classroomUnsubscribeGroups=null;
+  }
 }
 function classroomSubscribe(){
   classroomCleanSubscription();
@@ -5872,6 +5927,12 @@ function classroomSubscribe(){
     if(!snap.exists){classroomText('房間已不存在。');return;}
     classroomRoomData=snap.data();
     const data=classroomRoomData;
+    // 學生端即時全班排名可關閉：只在老師開啟（或等待大廳）時才監聽全班名單。
+    classroomSyncGroupsSubscription();
+    if(classroomRole==='teacher'&&data.status!=='waiting'){
+      const lt=document.getElementById('classroomLiveRankToggle');
+      if(lt)lt.checked=!!data.studentLiveRank;
+    }
     classroomRenderTeacherTiers();
     const startMillis=data.startedAt&&data.startedAt.toMillis?data.startedAt.toMillis():null;
     classroomUpdateEndControls();
@@ -5881,7 +5942,9 @@ function classroomSubscribe(){
       return;
     }
     if(data.status==='waiting'){
-      classroomText('🏫 房間 '+classroomRoom+'｜等待老師開始｜已加入 '+classroomGroups.length+' 人');
+      classroomText(classroomRole==='student'
+        ? '✅ 已加入房間 '+classroomRoom+'｜等待老師開始｜已加入 '+classroomGroups.length+' 人'
+        : '🏫 房間 '+classroomRoom+'｜等待老師開始｜已加入 '+classroomGroups.length+' 人');
     } else if(startMillis){
       classroomText('🏫 房間 '+classroomRoom+'｜遊戲已開始');
       if(classroomRole==='student' && !classroomActuallyPlaying && !classroomFinishTriggered){
@@ -5890,20 +5953,10 @@ function classroomSubscribe(){
         classroomActuallyPlaying=true;
         classroomLaunchLocalGame();
       }
+      if(classroomRole==='student'&&classroomActuallyPlaying)classroomRefreshRaceStats();
     }
   },classroomFailure);
-  classroomUnsubscribeGroups=ref.collection('groups').onSnapshot(snap=>{
-    classroomGroups=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
-    classroomRenderTeacherTiers();
-    classroomRenderRanks();
-    if(classroomRoomData?.status==='finished'){classroomRenderCommittedResult();return;}
-    if(classroomRole==='student'&&classroomActuallyPlaying){
-      updateBoard();
-      classroomUpdateScoreboardOriginal();
-      classroomRefreshRaceStats();
-    }
-    if(classroomRoomData?.status==='waiting')classroomText('🏫 房間 '+classroomRoom+'｜等待老師開始｜已加入 '+classroomGroups.length+' 人');
-  },classroomFailure);
+  classroomSyncGroupsSubscription();
   classroomTicker=setInterval(classroomTick,1000);
   classroomTick();
 }
@@ -5921,8 +5974,11 @@ async function classroomStartAll(){
       if(!snap.exists||snap.data().teacherUid!==classroomUid)throw Error('只有建立房間的老師可以開始。');
       if(snap.data().status!=='waiting')throw Error('房間已開始。');
       const studentTiers=Object.fromEntries(classroomGroups.map(g=>[g.id,teacherTierDraft.get(g.id)||(validClassroomTier(g.difficulty)?g.difficulty:'medium')]));
-      tx.update(ref,{status:'playing',studentTiers,startedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      const liveRank=!!document.getElementById('classroomLiveRankToggle')?.checked;
+      classroomLiveBoardAt=0;
+      tx.update(ref,{status:'playing',studentTiers,studentLiveRank:liveRank,startedAt:firebase.firestore.FieldValue.serverTimestamp()});
     });
+    setTimeout(()=>classroomPublishLiveBoard(true),1200);
   }catch(err){classroomFailure(err);btn.disabled=false;classroomRenderTeacherTiers();}
 }
 function classroomLaunchLocalGame(){
@@ -5979,7 +6035,7 @@ function classroomRenderRanks(){
   const render=(area)=>{
     area.replaceChildren();
     const heading=document.createElement('h3');heading.textContent='🏆 個人排行榜（依 Coins）';area.append(heading);
-    if(!individuals.length){area.append('目前還沒有學生加入。');return;}
+    if(!individuals.length){area.append(classroomRoomData?.status==='finished'?'正在同步全班最終成績…':'目前還沒有學生加入。');return;}
     individuals.forEach((p,i)=>{
       const line=document.createElement('div');line.className='classroom-rank';
       const title=document.createElement('strong');title.textContent=(i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.')+' '+p.name+' — '+Number(p.coins||0)+' Coins';
@@ -8430,7 +8486,9 @@ function awardCeremonyRender(rows, animate) {
 function awardCeremonyRefresh() {
   const overlay = document.getElementById('awardOverlay');
   if (!overlay || !overlay.classList.contains('active')) return;
-  awardCeremonyRender(awardRows(), false);
+  const rows = awardRows();
+  if (!rows.length) return;
+  awardCeremonyRender(rows, false);
 }
 
 function awardCeremonyPlay() {
