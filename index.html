@@ -9597,12 +9597,12 @@ EDA_CONTENT = EDA_CONTENT.replace(
   );
 })();
 
-/* 2026-12-03：M41～M55 句型改寫題，把題幹中的 ______ 直接換成可輸入的文字框。 */
+/* 2026-12-03：M41～M65 句型改寫／動詞時態填空題，把題幹中的 ______ 直接換成可輸入的文字框。 */
 (function () {
   if (EDA_CONTENT.includes('function edaMFixInline(q)')) return;
 
   function edaMFixIs(q) {
-    return /^M(4[1-9]|5[0-5])$/.test(String(q && q.id));
+    return /^M(4[1-9]|5[0-9]|6[0-5])$/.test(String(q && q.id));
   }
 
   function edaMFixWords(q) {
