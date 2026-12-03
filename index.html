@@ -9597,12 +9597,12 @@ EDA_CONTENT = EDA_CONTENT.replace(
   );
 })();
 
-/* 2026-12-03：M41～M65 句型改寫／動詞時態填空題，把題幹中的 ______ 直接換成可輸入的文字框。 */
+/* 2026-12-03：M41～M65、H31～H40 句型改寫／動詞時態填空題，把題幹中的 ______ 直接換成可輸入的文字框。 */
 (function () {
   if (EDA_CONTENT.includes('function edaMFixInline(q)')) return;
 
   function edaMFixIs(q) {
-    return /^M(4[1-9]|5[0-9]|6[0-5])$/.test(String(q && q.id));
+    return /^(?:M(?:4[1-9]|5[0-9]|6[0-5])|H(?:3[1-9]|40))$/.test(String(q && q.id));
   }
 
   function edaMFixWords(q) {
@@ -9639,7 +9639,11 @@ EDA_CONTENT = EDA_CONTENT.replace(
   }
 
   function edaMFixCheck(q, text) {
-    return norm(text) === norm(String(getAnswer(q)));
+    const clean = s => norm(String(s)).replace(/\s*\/\s*/g, ' ');
+    const candidate = clean(text);
+    if (!candidate) return false;
+    const list = [getAnswer(q), ...(q.accepted_answers || [])];
+    return list.some(a => clean(a) === candidate);
   }
 
   const patches = [
