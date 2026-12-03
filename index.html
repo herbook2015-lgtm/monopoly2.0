@@ -2152,6 +2152,43 @@ body.classroom-guard{overscroll-behavior-y:contain}
 @media (prefers-reduced-motion: reduce) {
   .game-die.is-rolling { transition: none; }
 }
+
+/* ===== 2026-12-03：前五名頒獎動畫與三難度過關名單 ===== */
+#awardOverlay{position:fixed;inset:0;z-index:2147483600;display:none;align-items:flex-start;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 0%,#3b2a7a,#160f33 70%);overflow:auto}
+#awardOverlay.active{display:flex}
+.award-stage{width:min(1120px,100%);margin:auto;padding:14px 24px 18px;border-radius:26px;background:linear-gradient(180deg,#241a58,#120d2e);border:3px solid #ffd45c;box-shadow:0 20px 60px #000a,0 0 0 6px #ffffff14;text-align:center;color:#fff}
+.award-stage h1{margin:2px 0 1px;font-size:clamp(24px,3.4vw,38px);color:#ffe066;text-shadow:0 3px 0 #b06f00}
+.award-sub{color:#d9d4ff;margin:0 0 8px;font-size:14px}
+.award-podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;min-height:230px;padding:2px 4px 0;overflow-x:auto}
+.award-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:clamp(88px,15vw,160px);flex:0 0 auto}
+.award-person{display:flex;flex-direction:column;align-items:center;gap:3px;opacity:0;transform:translateY(10px);transition:opacity .35s ease,transform .35s ease}
+.award-col.show .award-person{opacity:1;transform:none}
+.award-avatar{width:clamp(48px,5.8vw,70px);height:clamp(48px,5.8vw,70px);border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #ffd45c,0 6px 16px #0008;overflow:hidden}
+.award-avatar svg{width:100%;height:100%;display:block}
+.award-name{font-weight:800;font-size:clamp(12px,1.35vw,16px);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.award-coins{font-weight:800;color:#ffe066;font-size:clamp(11px,1.2vw,15px)}
+.award-medal{font-size:clamp(16px,1.9vw,23px);line-height:1}
+.award-bar{width:100%;margin-top:6px;border-radius:14px 14px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:8px;font-size:clamp(20px,2.6vw,30px);font-weight:900;color:#3a2a00;transform:scaleY(0);transform-origin:bottom;transition:transform .65s cubic-bezier(.2,.9,.3,1.2);box-shadow:inset 0 0 0 3px #ffffff55,0 -4px 18px #0006}
+.award-col.show .award-bar{transform:scaleY(1)}
+.award-bar.r1{height:clamp(98px,14vh,150px);background:linear-gradient(180deg,#ffe066,#f0a400)}
+.award-bar.r2{height:clamp(82px,12vh,128px);background:linear-gradient(180deg,#e6ecf5,#aab7c9)}
+.award-bar.r3{height:clamp(68px,10vh,108px);background:linear-gradient(180deg,#f3b27a,#c8763a)}
+.award-bar.r4{height:clamp(56px,8vh,88px);background:linear-gradient(180deg,#9fc4ff,#5b86c9)}
+.award-bar.r5{height:clamp(46px,6.5vh,72px);background:linear-gradient(180deg,#b7a5ff,#7a5fd6)}
+.award-pass{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:left}
+.award-tier{border-radius:16px;padding:10px 12px;background:#ffffff10;border:2px solid #ffffff26}
+.award-tier h3{margin:0 0 4px;font-size:15px;color:#ffe066;display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.award-tier h3 small{font-size:11px;color:#cfc9ff;font-weight:600}
+.award-tier ul{margin:6px 0 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.award-tier li{display:flex;justify-content:space-between;gap:8px;font-size:13px;background:#ffffff10;border-radius:8px;padding:4px 7px}
+.award-tier li b{color:#8dffb0}
+.award-empty{color:#a9a3d6;font-size:13px;margin:6px 0 0}
+.award-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.award-actions button{font-size:15px;padding:10px 18px;border-radius:999px;border:0;cursor:pointer;background:linear-gradient(180deg,#ffd45c,#f0a400);color:#3a2a00;font-weight:900;box-shadow:0 4px 0 #a86c00}
+.award-actions button.secondary{background:#ffffff1f;color:#fff;box-shadow:none;border:2px solid #ffffff40}
+.award-confetti{position:fixed;top:-20px;width:10px;height:16px;border-radius:2px;animation:awardFall linear forwards;pointer-events:none;z-index:2147483601}
+@keyframes awardFall{to{transform:translateY(110vh) rotate(720deg);opacity:.2}}
+@media(max-width:640px){.award-pass{grid-template-columns:1fr}.award-stage{padding:14px}.award-podium{gap:6px}}
 </style>
 </head>
 <body>
@@ -2205,8 +2242,9 @@ body.classroom-guard{overscroll-behavior-y:contain}
    </section>
    <button id="classroomStartBtn" onclick="classroomStartAll()">▶ 全班同步開始（10 分鐘）</button>
     <button id="classroomEndBtn" class="hidden" style="background:#b92e32;color:white;margin:8px" onclick="classroomAskEnd()">⏹ 提前結束全班遊戲／公布排名</button>
-    <div id="classroomEndConfirm" class="hidden" style="padding:16px;background:#fff0e9;border:2px solid #c84e40;border-radius:14px;margin:12px 0"><strong>確定要結束全班競賽嗎？</strong><p>所有學生將停止答題，依資料庫已成功同步的金幣結算個人排名。尚未完成或尚未同步的答題不計分。此操作無法復原。</p><button style="background:#b92e32;color:white" id="classroomConfirmEndBtn" onclick="classroomEndAll()">確定結束並公布排名</button> <button class="secondary" onclick="classroomCancelEnd()">取消，繼續遊戲</button></div>
+    <div id="classroomEndConfirm" class="hidden" style="padding:16px;background:#fff0e9;border:2px solid #c84e40;border-radius:14px;margin:12px 0"><strong>確定要結束全班競賽嗎？</strong><p>所有學生將停止答題，依資料庫已成功同步的金幣結算個人排名，並顯示前五名頒獎與三難度達標名單。尚未完成或尚未同步的答題不計分。此操作無法復原。</p><button style="background:#b92e32;color:white" id="classroomConfirmEndBtn" onclick="classroomEndAll()">確定結束並公布排名</button> <button class="secondary" onclick="classroomCancelEnd()">取消，繼續遊戲</button></div>
     <button class="secondary" onclick="classroomShowRanks()">🏆 查看排行榜</button>
+    <button class="secondary hidden" id="classroomAwardBtn" onclick="awardCeremonyPlay()">🏆 頒獎動畫</button>
     <button class="secondary" onclick="edaOpenBrowse()">📚 題庫瀏覽（老師）</button>
   </div>
   <div id="classroomWaitingButtons" class="hidden">
@@ -2385,10 +2423,24 @@ body.classroom-guard{overscroll-behavior-y:contain}
 <div id="finishConfirmOverlay" class="finish-confirm-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="finishConfirmTitle">
  <div class="finish-confirm-card">
   <h2 id="finishConfirmTitle">🏆 結束遊戲並查看排名？</h2>
-  <p>結束後會依照目前金幣數顯示名次。確定要結束嗎？</p>
+  <p>結束後會顯示前五名頒獎與三難度達標名單。確定要結束嗎？</p>
   <div class="finish-confirm-actions">
    <button type="button" class="secondary" onclick="cancelEndGame()">繼續遊戲</button>
    <button type="button" onclick="confirmEndGame()">🏆 確定結束／查看排名</button>
+  </div>
+ </div>
+</div>
+
+<!-- 2026-12-03：Kahoot 風格前五名頒獎與三難度過關名單 -->
+<div id="awardOverlay" role="dialog" aria-modal="true" aria-labelledby="awardTitle">
+ <div class="award-stage">
+  <h1 id="awardTitle">🏆 頒獎典禮</h1>
+  <p class="award-sub" id="awardSub">恭喜前五名！各難度達標者也可獲得獎勵 🎁</p>
+  <div id="awardPodium" class="award-podium"></div>
+  <div id="awardPassLists" class="award-pass"></div>
+  <div class="award-actions">
+   <button type="button" onclick="awardCeremonyPlay()">🔁 再看一次</button>
+   <button type="button" class="secondary" onclick="awardCeremonyClose()">查看完整排名</button>
   </div>
  </div>
 </div>
@@ -2402,6 +2454,7 @@ body.classroom-guard{overscroll-behavior-y:contain}
   <h2>🏆 團隊排名（平均金幣）與全班個人排名</h2>
   <div id="classroomFinalRankingList"></div>
 </div>
+ <button type="button" onclick="awardCeremonyPlay()">🏆 再看頒獎動畫</button>
  <button onclick="classroomRole==='student'&&classroomRoom?classroomBackHome():resetGame()">返回首頁</button>
 </section>
 
@@ -3593,6 +3646,7 @@ function startGame(){
  players=newPlayers;
  currentPlayer=0;
  moving=false;gameEnded=false;questionActive=false;currentQuestion=null;
+ awardShownKey='';
  resetQuestionPools();
  hideOverlay();
  createBoard();updateBoard();updateScoreboard();updateTurn();
@@ -4190,6 +4244,7 @@ function endGame(){
   area.appendChild(div);
  });
  showPage("results");
+ awardCeremonyShow();
 }
 function resetGame(){
  sessionId++;clearInterval(questionTimer);
@@ -5732,6 +5787,8 @@ function classroomUpdateEndControls(){
  btn.classList.toggle('hidden',!canEnd);
  if(!canEnd)classroomCancelEnd();
  if(classroomRole==='teacher'&&classroomRoomData?.status==='finished')document.getElementById('classroomStartBtn').disabled=true;
+ const awardBtn=document.getElementById('classroomAwardBtn');
+ if(awardBtn)awardBtn.classList.toggle('hidden',classroomRole!=='teacher'||classroomRoomData?.status!=='finished');
 }
 function classroomAskEnd(){
  if(classroomRole!=='teacher'||classroomRoomData?.status!=='playing')return;
@@ -5771,6 +5828,7 @@ function classroomRenderCommittedResult(){
    area.textContent=p.name+' — '+p.coins+' Coins（已同步成績）';
   }else area.textContent='等待已同步成績…';
  }
+ awardCeremonyRefresh();
 }
 function classroomApplyFinished(){
  classroomClearSession();
@@ -5798,6 +5856,7 @@ function classroomApplyFinished(){
   classroomText('🏆 全班競賽已結束｜最終個人排名');
  }
  classroomRenderCommittedResult();
+ awardCeremonyShow();
  // Refresh from the server after the room status commit; rules now freeze scores.
  const room=classroomRoom;
  classroomDb.collection('classrooms').doc(room).collection('groups').get({source:'server'}).then(snap=>{
@@ -5926,7 +5985,7 @@ function classroomRenderRanks(){
       const title=document.createElement('strong');title.textContent=(i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.')+' '+p.name+' — '+Number(p.coins||0)+' Coins';
       line.append(title);area.append(line);
     });
-    const note=document.createElement('p');note.className='classroom-note';note.textContent='🏆 前 3 名獲獎；正式成績依個人金幣排序。';area.append(note);
+    const note=document.createElement('p');note.className='classroom-note';note.textContent='🏆 前 5 名頒獎；正式成績依個人金幣排序。';area.append(note);
   };
   render(groups);render(final);
 }
@@ -8212,6 +8271,193 @@ showOverlay=function(){
  approvedOriginalShowOverlay.apply(this,arguments);
  approvedDisplayAttempts();
 };
+
+/* ===== 2026-12-03：Kahoot 風格前五名頒獎與三難度過關名單 ===== */
+const AWARD_TIER_META = {
+  easy: { label: '🌱 Easy 簡單', threshold: 290 },
+  medium: { label: '⭐ Medium 中級', threshold: 280 },
+  hard: { label: '🔥 Hard 高級', threshold: 250 }
+};
+let awardShownKey = '';
+
+function awardAvatarMarkup(p) {
+  const idx = PARTY_CHARACTERS.findIndex(c => c.id === p.avatar);
+  return idx >= 0 ? partyAvatar(idx) : '<span style="font-size:2em">🎮</span>';
+}
+
+function awardRows() {
+  const inRoom = classroomRole && classroomRoom && classroomRoomData?.status === 'finished';
+  if (inRoom) {
+    const assigned = classroomRoomData?.studentTiers || {};
+    return classroomGroups.flatMap(g => {
+      const tier = validClassroomTier(assigned[g.id])
+        ? assigned[g.id]
+        : (validClassroomTier(g.difficulty) ? g.difficulty : 'medium');
+      return (g.players || []).map(p => ({
+        ...p,
+        tier,
+        coins: Number(p.coins || 0)
+      }));
+    }).sort((a, b) => b.coins - a.coins || String(a.name).localeCompare(String(b.name), 'zh-Hant'));
+  }
+  const tier = readChosenTier();
+  return players.map(p => ({ ...p, tier, coins: Number(p.coins || 0) }))
+    .sort((a, b) => b.coins - a.coins || String(a.name).localeCompare(String(b.name), 'zh-Hant'));
+}
+
+function awardCeremonyShow(force) {
+  // 課堂模式一定要等全班成績正式結束後才頒獎，避免計時到 0 時先跳出個人頒獎。
+  if (classroomRole && classroomRoom && classroomRoomData?.status !== 'finished') return;
+  const rows = awardRows();
+  if (!rows.length) return;
+  const overlay = document.getElementById('awardOverlay');
+  if (!overlay) return;
+  const key = classroomRoom ? ('room:' + classroomRoom) : 'solo';
+  if (!force && key === awardShownKey) return;
+  awardShownKey = key;
+  overlay.scrollTop = 0;
+  overlay.classList.add('active');
+  document.body.classList.add('modal-open');
+  awardCeremonyRender(rows, true);
+}
+
+function awardCeremonyRender(rows, animate) {
+  const top = rows.slice(0, 5);
+  const byRank = new Map(top.map((r, i) => [i + 1, r]));
+  const podium = document.getElementById('awardPodium');
+  podium.replaceChildren();
+
+  // 由左至右排成 5、3、1、2、4，讓第一名站在正中央。
+  const order = [5, 3, 1, 2, 4];
+  order.forEach(rank => {
+    const person = byRank.get(rank);
+    if (!person) return;
+    const col = document.createElement('div');
+    col.className = 'award-col';
+    col.dataset.rank = String(rank);
+
+    const info = document.createElement('div');
+    info.className = 'award-person';
+
+    const medal = document.createElement('div');
+    medal.className = 'award-medal';
+    medal.textContent = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank === 4 ? '4️⃣' : '5️⃣';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'award-avatar';
+    avatar.innerHTML = awardAvatarMarkup(person);
+
+    const name = document.createElement('div');
+    name.className = 'award-name';
+    name.textContent = person.name || '玩家';
+
+    const coins = document.createElement('div');
+    coins.className = 'award-coins';
+    coins.textContent = '💰 ' + person.coins + ' Coins';
+
+    info.append(medal, avatar, name, coins);
+
+    const bar = document.createElement('div');
+    bar.className = 'award-bar r' + rank;
+    bar.textContent = '#' + rank;
+
+    col.append(info, bar);
+    podium.append(col);
+  });
+
+  const present = order.filter(r => byRank.has(r));
+  if (animate) {
+    requestAnimationFrame(() => {
+      present.forEach((rank, i) => {
+        const col = podium.querySelector('.award-col[data-rank="' + rank + '"]');
+        if (!col) return;
+        const delay = i * 380;
+        col.querySelector('.award-bar').style.transitionDelay = delay + 'ms';
+        col.querySelector('.award-person').style.transitionDelay = (delay + 180) + 'ms';
+        setTimeout(() => col.classList.add('show'), 40);
+      });
+      setTimeout(() => {
+        if (byRank.has(1)) awardConfetti();
+      }, present.length * 380 + 220);
+    });
+  } else {
+    present.forEach(rank => {
+      podium.querySelector('.award-col[data-rank="' + rank + '"]')?.classList.add('show');
+    });
+  }
+
+  const lists = document.getElementById('awardPassLists');
+  lists.replaceChildren();
+  ['easy', 'medium', 'hard'].forEach(tier => {
+    const meta = AWARD_TIER_META[tier];
+    const passed = rows
+      .filter(r => r.tier === tier && r.coins >= meta.threshold)
+      .sort((a, b) => b.coins - a.coins);
+
+    const box = document.createElement('section');
+    box.className = 'award-tier';
+
+    const heading = document.createElement('h3');
+    const title = document.createElement('span');
+    title.textContent = meta.label;
+    const mark = document.createElement('small');
+    mark.textContent = '達標 ' + meta.threshold;
+    heading.append(title, mark);
+    box.append(heading);
+
+    if (!passed.length) {
+      const empty = document.createElement('p');
+      empty.className = 'award-empty';
+      empty.textContent = '目前無人達標';
+      box.append(empty);
+    } else {
+      const ul = document.createElement('ul');
+      passed.forEach(r => {
+        const li = document.createElement('li');
+        const name = document.createElement('span');
+        name.textContent = '🎁 ' + (r.name || '玩家');
+        const coins = document.createElement('b');
+        coins.textContent = r.coins;
+        li.append(name, coins);
+        ul.append(li);
+      });
+      box.append(ul);
+    }
+    lists.append(box);
+  });
+}
+
+function awardCeremonyRefresh() {
+  const overlay = document.getElementById('awardOverlay');
+  if (!overlay || !overlay.classList.contains('active')) return;
+  awardCeremonyRender(awardRows(), false);
+}
+
+function awardCeremonyPlay() {
+  awardCeremonyShow(true);
+}
+
+function awardCeremonyClose() {
+  document.getElementById('awardOverlay')?.classList.remove('active');
+  document.body.classList.remove('modal-open');
+}
+
+function awardConfetti() {
+  const overlay = document.getElementById('awardOverlay');
+  if (!overlay) return;
+  const colors = ['#ffd45c', '#ff6b9d', '#63e6be', '#74c0fc', '#b197fc', '#ffa94d'];
+  for (let i = 0; i < 70; i++) {
+    const piece = document.createElement('span');
+    piece.className = 'award-confetti';
+    piece.style.left = (Math.random() * 100) + 'vw';
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+    piece.style.animationDelay = (Math.random() * 0.6) + 's';
+    piece.style.transform = 'rotate(' + (Math.random() * 360) + 'deg)';
+    overlay.appendChild(piece);
+    setTimeout(() => piece.remove(), 4800);
+  }
+}
 
 </script>
 
