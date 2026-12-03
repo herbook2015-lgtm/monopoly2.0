@@ -9597,6 +9597,86 @@ EDA_CONTENT = EDA_CONTENT.replace(
   );
 })();
 
+/* 2026-12-03：M41～M55 句型改寫題，把題幹中的 ______ 直接換成可輸入的文字框。 */
+(function () {
+  if (EDA_CONTENT.includes('function edaMFixInline(q)')) return;
+
+  function edaMFixIs(q) {
+    return /^M(4[1-9]|5[0-5])$/.test(String(q && q.id));
+  }
+
+  function edaMFixWords(q) {
+    return String(getAnswer(q) || '').trim().split(/\s+/).filter(Boolean);
+  }
+
+  function edaMFixInline(q) {
+    const prompt = String(q.prompt || '');
+    const words = edaMFixWords(q);
+    const segs = prompt.split(/_{3,}/);
+    const blanks = segs.length - 1;
+    let html = '<div class="prompt" style="line-height:2.4">';
+
+    segs.forEach((seg, i) => {
+      html += esc(seg).replace(/\n/g, '<br>');
+
+      if (i < blanks) {
+        const word = words.length === blanks ? words[i] : '';
+        const width = Math.max(90, (word ? word.length : 6) * 16 + 34);
+
+        html += '<input class="edaMFixInput" type="text" autocomplete="off" spellcheck="false"' +
+          ' aria-label="第' + (i + 1) + '空" style="width:' + width + 'px;padding:6px 8px;margin:0 4px;' +
+          'font-size:18px;border:2px solid #2876c8;border-radius:8px;background:#fff;vertical-align:middle">';
+      }
+    });
+
+    return html + '</div>';
+  }
+
+  function edaMFixRead() {
+    const boxes = [...document.querySelectorAll('.edaMFixInput')];
+    if (!boxes.length || boxes.some(b => !b.value.trim())) return '';
+    return boxes.map(b => b.value.trim()).join(' ');
+  }
+
+  function edaMFixCheck(q, text) {
+    return norm(text) === norm(String(getAnswer(q)));
+  }
+
+  const patches = [
+    [
+      'function render(){let q=current,s=state[0];',
+      [edaMFixIs, edaMFixWords, edaMFixInline, edaMFixRead, edaMFixCheck]
+        .map(f => f.toString()).join('\n') +
+        '\nfunction render(){let q=current,s=state[0];'
+    ],
+    [
+      'let html=edaMIs(q)?edaMInline(q):',
+      'let html=edaMFixIs(q)?edaMFixInline(q):edaMIs(q)?edaMInline(q):'
+    ],
+    [
+      "if(!options.length&&!isPair&&!isTile&&!isLetter&&!edaIsVerbBlank(q)&&!edaMIs(q))html+=",
+      "if(!options.length&&!isPair&&!isTile&&!isLetter&&!edaIsVerbBlank(q)&&!edaMIs(q)&&!edaMFixIs(q))html+="
+    ],
+    [
+      ":edaMIs(q)?edaMRead(q):edaIsVerbBlank(q)?edaReadVerbInputs():$('typing')?.value?.trim()||'';",
+      ":edaMFixIs(q)?edaMFixRead():edaMIs(q)?edaMRead(q):edaIsVerbBlank(q)?edaReadVerbInputs():$('typing')?.value?.trim()||'';"
+    ],
+    [
+      'function matches(q,text){if(edaMIs(q))return edaMCheck(q,text);',
+      'function matches(q,text){if(edaMFixIs(q))return edaMFixCheck(q,text);if(edaMIs(q))return edaMCheck(q,text);'
+    ]
+  ];
+
+  if (!patches.every(([old]) => EDA_CONTENT.includes(old))) {
+    console.error('M41～M55 修改位置不符，未修改。');
+    return;
+  }
+
+  for (const [old, now] of patches) {
+    EDA_CONTENT = EDA_CONTENT.replace(old, now);
+  }
+})();
+
 function edaLaunch(id){
  edaActiveId=id;edaFrameLoaded=false;questionActive=true;
  clearInterval(questionTimer);
