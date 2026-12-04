@@ -2249,11 +2249,6 @@ body.classroom-guard{overscroll-behavior-y:contain}
     <button class="secondary" onclick="edaOpenBrowse()">📚 題庫瀏覽（老師）</button>
   </div>
   <div id="classroomWaitingButtons" class="hidden">
-    <div id="classroomMicTest" style="margin:14px 0 6px">
-      <p class="classroom-note" style="font-size:20px">🎙️ 語音測試：請對著麥克風念出 <strong>Take a bus.</strong></p>
-      <button class="secondary" id="classroomMicTestBtn" onclick="classroomMicTestRun()">🎤 測試麥克風</button>
-      <p id="classroomMicTestResult" class="classroom-note" style="font-size:20px"></p>
-    </div>
     <button class="secondary" onclick="classroomShowRanks()">🏆 查看目前排行榜</button>
   </div>
   <p class="classroom-note">每人一台平板、各自闖關；依個人金幣排名。單機練習模式保持原樣。</p>
@@ -6069,24 +6064,6 @@ function classroomShowRanks(){
   }else{
     classroomShowLobby();
   }
-}
-let classroomMicTestRec=null;
-function classroomMicTestRun(){
-  const out=document.getElementById('classroomMicTestResult');
-  const btn=document.getElementById('classroomMicTestBtn');
-  if(!out||!btn)return;
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){out.textContent='⚠️ 目前瀏覽器不支援語音辨識，請改用 Chrome。';return;}
-  if(classroomMicTestRec){try{classroomMicTestRec.abort();}catch(_){}}
-  const rec=new SR();classroomMicTestRec=rec;rec.lang='en-US';rec.interimResults=false;rec.continuous=false;
-  btn.disabled=true;out.textContent='🎙️ 正在聆聽……請念出：Take a bus.';
-  rec.onresult=e=>{
-    const said=Array.from(e.results).map(r=>r[0].transcript).join(' ').trim();
-    out.textContent='✅ 語音辨識成功！麥克風可以正常使用。'+(said?'（辨識到：'+said+'）':'');
-  };
-  rec.onerror=e=>{out.textContent='⚠️ 麥克風沒有成功辨識（'+(e.error||'unknown')+'），請檢查麥克風權限後再試一次。';};
-  rec.onend=()=>{btn.disabled=false;if(classroomMicTestRec===rec)classroomMicTestRec=null;};
-  try{rec.start();}catch(e){btn.disabled=false;out.textContent='⚠️ 無法開始錄音，請檢查麥克風權限。';}
 }
 function classroomQueueScoreSave(immediate=false){
   if(classroomRestoring||classroomRole!=='student'||!classroomGroupId||!classroomDb||!classroomActuallyPlaying||!players.length||classroomFinishTriggered||classroomRoomData?.status!=='playing')return;
