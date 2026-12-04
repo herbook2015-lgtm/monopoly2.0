@@ -2240,7 +2240,7 @@ body.classroom-guard{overscroll-behavior-y:contain}
     <h3>學生個別難度設定</h3><p>學生先選難度，老師可在開始前調整；按 START 後鎖定。</p>
     <div id="teacherTierRows"></div><p id="teacherTierCounts" aria-live="polite"></p>
    </section>
-   <label id="classroomLiveRankRow" style="display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.45;margin:6px 0 10px;text-align:left"><input type="checkbox" id="classroomLiveRankToggle" style="width:auto;margin:3px 0 0" /> <span>學生平板顯示「即時全班排名／TOP3」<br><small style="color:#5b6b80">開啟後老師平板每 5 秒同步一次全班名次（一場約多 3,000～4,000 次 Firebase 讀取）；關閉時學生只看得到自己的金幣。兩種模式結束後都會顯示完整最終排名與頒獎。每場開始前都可自行決定開或關。</small></span></label>
+   <label id="classroomLiveRankRow" style="display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.45;margin:6px 0 10px;text-align:left"><input type="checkbox" id="classroomLiveRankToggle" style="width:auto;margin:3px 0 0" /> <span>學生平板顯示「即時全班排名／TOP3」<br><small style="color:#5b6b80">開啟後老師平板每 10 秒同步一次全班名次（一場約多 1,500～2,000 次 Firebase 讀取）；關閉時學生只看得到自己的金幣。兩種模式結束後都會顯示完整最終排名與頒獎。每場開始前都可自行決定開或關。</small></span></label>
    <button id="classroomStartBtn" onclick="classroomStartAll()">▶ 全班同步開始（10 分鐘）</button>
     <button id="classroomEndBtn" class="hidden" style="background:#b92e32;color:white;margin:8px" onclick="classroomAskEnd()">⏹ 提前結束全班遊戲／公布排名</button>
     <div id="classroomEndConfirm" class="hidden" style="padding:16px;background:#fff0e9;border:2px solid #c84e40;border-radius:14px;margin:12px 0"><strong>確定要結束全班競賽嗎？</strong><p>所有學生將停止答題，依資料庫已成功同步的金幣結算個人排名，並顯示前五名頒獎與三難度達標名單。尚未完成或尚未同步的答題不計分。此操作無法復原。</p><button style="background:#b92e32;color:white" id="classroomConfirmEndBtn" onclick="classroomEndAll()">確定結束並公布排名</button> <button class="secondary" onclick="classroomCancelEnd()">取消，繼續遊戲</button></div>
@@ -5599,7 +5599,7 @@ function classroomRefreshRaceStats(){
  if(classroomRole!=='student'||!classroomActuallyPlaying||gameEnded||classroomRoomData?.status!=='playing'){bar.classList.add('hidden');top.classList.add('hidden');return;}
  const mine=players&&players[0]?players[0]:null;
  const myCoins=Number(mine?.coins)||0;
- // 即時排名改讀老師每 5 秒寫入房間文件的快照，學生不再各自監聽全班名單。
+ // 即時排名改讀老師每 10 秒寫入房間文件的快照，學生不再各自監聽全班名單。
  const board=classroomRoomData?.studentLiveRank?classroomRoomData.liveBoard:null;
  const list=Array.isArray(board?.list)?board.list:[];
  const myRank=list.findIndex(row=>row&&row.u===classroomUid);
@@ -5634,7 +5634,7 @@ function classroomRefreshRaceStats(){
 function classroomPublishLiveBoard(force){
  if(classroomRole!=='teacher'||!classroomRoom||classroomRoomData?.status!=='playing'||!classroomRoomData?.studentLiveRank)return;
  const now=Date.now();
- if(!force&&now-(classroomLiveBoardAt||0)<5000)return;
+ if(!force&&now-(classroomLiveBoardAt||0)<10000)return;
  classroomLiveBoardAt=now;
  const list=classroomPersonalRows().map(p=>({u:p.ownerUid,n:String(p.name),c:Number(p.coins||0)}));
  classroomDb.collection('classrooms').doc(classroomRoom).update({liveBoard:{t:now,list}}).catch(err=>console.warn('即時排名同步失敗',err));
@@ -5894,7 +5894,7 @@ function classroomApplyFinished(){
 function classroomGroupsLiveEnabled(){
   if(classroomRole==='teacher')return true;
   if(!classroomRoomData)return true;
-  // 學生在等待大廳會監聽「已加入幾人」；遊戲開始後就停止監聽，改讀老師每 5 秒的名次快照。
+  // 學生在等待大廳會監聽「已加入幾人」；遊戲開始後就停止監聽，改讀老師每 10 秒的名次快照。
   return classroomRoomData.status==='waiting';
 }
 function classroomOnGroupsSnapshot(snap){
