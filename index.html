@@ -5518,6 +5518,7 @@ let classroomPendingRaceMessage = '';
 let classroomRaceHideTimer = null;
 let classroomLastBoardPosition = -1;
 let classroomLiveBoardAt = 0;
+let classroomLiveBoardTimer = null;
 let classroomSaveWriteChain=Promise.resolve();
 let classroomRestoring=false;
 let teacherTierDraft=new Map();
@@ -5634,7 +5635,18 @@ function classroomRefreshRaceStats(){
 function classroomPublishLiveBoard(force){
  if(classroomRole!=='teacher'||!classroomRoom||classroomRoomData?.status!=='playing'||!classroomRoomData?.studentLiveRank)return;
  const now=Date.now();
- if(!force&&now-(classroomLiveBoardAt||0)<10000)return;
+ const gap=10000;
+ if(!force&&now-(classroomLiveBoardAt||0)<gap){
+  // 10 秒內有變動先記著，時間到再補寫一次，避免最後一次得分被吃掉。
+  if(!classroomLiveBoardTimer){
+   classroomLiveBoardTimer=setTimeout(()=>{
+    classroomLiveBoardTimer=null;
+    classroomPublishLiveBoard(true);
+   },gap-(now-(classroomLiveBoardAt||0)));
+  }
+  return;
+ }
+ if(classroomLiveBoardTimer){clearTimeout(classroomLiveBoardTimer);classroomLiveBoardTimer=null;}
  classroomLiveBoardAt=now;
  const list=classroomPersonalRows().map(p=>({u:p.ownerUid,n:String(p.name),c:Number(p.coins||0)}));
  classroomDb.collection('classrooms').doc(classroomRoom).update({liveBoard:{t:now,list}}).catch(err=>console.warn('即時排名同步失敗',err));
@@ -6108,6 +6120,8 @@ function classroomBackHome(){
  classroomPendingRaceMessage='';if(classroomRaceHideTimer)clearTimeout(classroomRaceHideTimer);
   classroomCleanSubscription();
   classroomCancelEnd();
+  if(classroomLiveBoardTimer){clearTimeout(classroomLiveBoardTimer);classroomLiveBoardTimer=null;}
+  classroomLiveBoardAt=0;
   classroomRoom=null;classroomGroupId=null;classroomRole=null;classroomOwnTier=null;
   classroomActuallyPlaying=false;classroomFinishTriggered=false;classroomTeamId=null;classroomPreviousTeamRank=null;classroomPreviousTeamRows=null;
   document.body.classList.remove('classroom-solo-setup','classroom-solo-playing','classroom-guard');
@@ -6220,6 +6234,8 @@ const classroomUpdateScoreboardOriginal=updateScoreboard;
 updateScoreboard=function(){
   classroomUpdateScoreboardOriginal();
   classroomQueueScoreSave(true);
+  // 關閉即時全班排名時，學生仍要立刻看到自己的最新金幣（不能等老師的名次快照）。
+  if(classroomRole==='student'&&classroomActuallyPlaying)classroomRefreshRaceStats();
 };
 const classroomEndGameOriginal=endGame;
 endGame=function(){
